@@ -1,0 +1,38 @@
+# 07 · Security rules
+
+These are planned implementation and release checks. No control has been deployed yet.
+
+## Identity and bearer tokens
+
+- Trim and lowercase email before uniqueness checks. Passwords are never trimmed. Require 15 or more characters (Java and Angular count UTF-16 units), at most 72 UTF-8 bytes and nonblank content. Reject excess bytes before BCrypt. Use Spring Security BCrypt with random salt and cost 12. See [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
+- Registration always creates CUSTOMER. Provision initial administrators through a restricted operator process with no default password. Require administrator MFA before live use and specify the challenge contract before rollout.
+- Login uses a generic failure for unknown users, incorrect passwords and disabled accounts. Plan rate limits per account and source before public deployment. MFA and rate limiting are outstanding release gates.
+- Under restricted operator access, independently verify the intended administrator, create a regular account with its owner and promote only the verified ID in MySQL. Set role to ADMIN and increment version in the same transaction. Record the approval and require fresh login. No seeded credentials or public elevation endpoint.
+- JWT_SECRET is an external Base64 key of at least 32 random bytes. Use separate keys per environment. Rotate by replacing the key and restarting all instances together, invalidating existing access. Require HTTPS outside local tests. Use HS256 with issuer medicare, audience medicare-api, user ID subject, random token ID, issued time, expiry and account version. Lifetime is 15 minutes with no refresh token.
+- Spring Security's bearer filter verifies signatures and time limits. Load active account and current role from MySQL and match version on every authenticated request. Logout increments version for all devices. Increment version on role, password or activation changes.
+- Only explicit Authorization headers authenticate. Disable session cookies, form and Basic authentication. CSRF protection is disabled for this stateless API. Reassess before adding ambient credentials. Keep cross-origin access disabled. Angular stores tokens only in memory, clears access on expiry or a protected 401, and requires login after reload. A failed network logout clears local access but cannot guarantee server revocation.
+
+## Authorization and input
+
+Deny by default. Allow anonymous access only to registration and login at this stage. Check roles in Spring Security and ownership inside services. Use principal-derived customer IDs. Return 404 for another customer's resource. An administrator may review only a linked pending file. Log every file access attempt and administrative mutation.
+
+Validate request lengths, numeric bounds and allowed fields. Use parameterized persistence queries. Render strings as text, avoid unsafe HTML and restrict image origins. Apply a restrictive Content Security Policy, frame protection, nosniff, HSTS on production HTTPS and no-store on private responses. Limit request sizes at proxy and application.
+
+## Prescription handling
+
+Follow the [OWASP file upload guidance](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html). Accept one PDF, JPEG or PNG up to 5 MiB. Match extension, detected signature, parser result and declared type. Reject encrypted, malformed or active-content documents. Bound decoding resources. Generate opaque object keys and discard original filenames.
+
+Quarantine outside public paths, scan with a private malware scanner and fail closed on unavailability. Encrypt storage and backups. Serve authorized downloads as attachments with safe generated names. Never expose storage keys, permanent public links or uploaded content to analytics. Review against the complete order. Only qualified authorized personnel may make real dispensing decisions.
+
+## Operations and release gates
+
+- Separate runtime and migration database privileges. Store secrets in managed configuration outside source control. Rotate secrets and restrict access to backups and logs.
+- Omit passwords, tokens, addresses, prescription contents and request bodies from logs. Protect audit records against modification. Monitor failed logins, denied downloads, unusual stock changes and scan failures.
+- Before live data, define jurisdiction, dispensing authority, privacy notices, retention periods, deletion exceptions, backup expiry and incident response with appropriate reviewers. Implement scheduled orphan cleanup and approved purging. Test restoration and prevent purged files from reappearing.
+- Verify framework support and dependency patches before deployment. Test unauthorized and cross-account requests, invalid bearer rejection, suspension, scanner outage, disguised files, rate limits, token expiry and audit redaction. Resolve release blockers before exposing real data.
+
+## Review and retention safeguards
+
+For synthetic development data, ADMIN is the review role. Before live review, define how reviewer qualifications are verified, recorded and revoked. Enforce eligibility on the queue, file access and decision endpoints. Keep live review disabled until this control is tested.
+
+Never purge a pending order's file. Serialize cleanup and attachment on the prescription row, recheck linkage, and mark eligible records unavailable before deleting the object. Set purged_at only after confirmed deletion. Retry failed deletions and reconcile missing objects. For this workflow add nullable prescriptions.purge_started_at as defined in the [schema](03-database-design.md). Deny reads and selection once cleanup starts. Return 410 to an authorized owner during or after purge.

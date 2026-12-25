@@ -1,0 +1,23 @@
+<p class="eyebrow">{{ admin ? 'ADMIN ACCESS' : 'CUSTOMER ACCOUNT' }}</p>
+<h1>{{ admin ? 'Admin sign in' : 'Welcome back' }}</h1>
+@if (registered) { <p role="status">Account created. Sign in to continue.</p> }
+<form [formGroup]="form" (ngSubmit)="submit()">
+  <label for="email">Email address</label>
+  <input id="email" type="email" autocomplete="email" formControlName="email" placeholder="you@example.com" required>
+  @if (form.controls.email.touched && form.controls.email.invalid) {
+    <small role="alert">Enter a valid email address.</small>
+  }
+  <label for="password">Password</label>
+  <input id="password" type="password" autocomplete="current-password" formControlName="password" required>
+  @if (form.controls.password.touched && form.controls.password.invalid) {
+    <small role="alert">Enter your password (up to 72 bytes).</small>
+  }
+  @if (error) { <p role="alert">{{ error }}</p> }
+  <button [disabled]="busy">{{ busy ? 'Signing in…' : 'Sign in' }}</button>
+</form>
+@if (admin) {
+  <p><a routerLink="/login">Customer sign in</a></p>
+} @else {
+  <p>New to MediCare? <a routerLink="/register">Create an account</a></p>
+  <a class="secondary" routerLink="/admin/login">Admin sign in</a>
+}

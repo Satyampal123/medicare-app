@@ -1,0 +1,38 @@
+# Local configuration and credentials in any project directory
+.env
+.env.*
+!.env.example
+*.env
+*.env.local
+application-local*.properties
+application-local*.yml
+application-local*.yaml
+*.pem
+*.key
+*.p12
+*.jks
+*.secrets.*
+**/.vscode/launch.json
+# Java / Maven
+**/target/
+*.class
+
+# Angular / Node.js
+**/node_modules/
+**/dist/
+**/.angular/
+**/coverage/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+!.vscode/extensions.json
+
+# Logs and temporary files
+*.log
+*.tmp
+
+# Operating system
+Thumbs.db
+.DS_Store

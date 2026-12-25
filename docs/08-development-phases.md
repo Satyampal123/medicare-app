@@ -1,0 +1,41 @@
+# 08 · Development phases
+
+## Status on 25 December 2026
+
+**Phase 3 · Catalog is in progress.** Phase 3.4.6.6 verified safe HTTP 404 handling. Phases 3.5.1 and 3.5.2 verified public category and medicine listings. See the [progress tracker](09-progress-tracker.md) for the test results.
+
+| Status | Scope |
+|---|---|
+| Completed and verified | Foundation, identity, pre-flight and migrations through V4. Phase 3.3 added the category, medicine, inventory movement and audit event entities and repositories. |
+| Verified backend infrastructure | Shared API errors, request correlation, catalog authorization rules and audit infrastructure through Phase 3.4.6.5. The audit writer and a category change committed or rolled back together in integration tests. |
+| Implemented components awaiting business integration | Domain operations, repository locking, inventory movement recording and the audit writer are available to future services. Production catalog and inventory services do not yet coordinate these operations. |
+| Pending Catalog features | C2–C3 storefront, search, filtering and medicine detail. A2–A3 catalog editing, stock adjustments and movement history. The remaining business APIs, Angular workflows and end-to-end verification require separate approval. |
+| Phase 3.5.2 · Public medicine listing | Read-only `GET /api/v1/medicines` lists active medicines in ascending name and ID order. Default page 0, size 20, sizes 1–100. Return only id, categoryId, sku, name, manufacturer, pack, imageUrl (null), price (decimal string), inStock and requiresPrescription. Invalid pagination and supplied `q` or `categoryId` return 400. Search and category filtering are deferred to Phase 3.5.3. |
+| Phase 3.5.1 · Public category listing | Read-only `GET /api/v1/categories` returns active category IDs and names ordered by name then ID, both ascending. Default page 0, size 20. Accept sizes 1–100. Verify empty pages, pagination metadata, HTTP 400 for invalid input, request correlation and public access with existing JWT rules. |
+| Awaiting separate approval | Remaining Catalog work and Phases 4–8. Customer administration (A4) remains separately scoped. |
+
+## Roadmap and exit criteria
+
+The table defines the evidence required to finish each phase. The [tracker](09-progress-tracker.md) records which checks have passed.
+
+| Phase | Scope | Exit evidence |
+|---|---|---|
+| 0 · Planning | Project instructions and nine design documents plus README | Eleven Markdown files, working local links and preserved empty application folders |
+| 1 · Foundation | Scaffold both apps, configure local proxy and MySQL placeholders | Maven compilation, Angular production build and documented setup without secrets |
+| 2 · Identity | C1 and A1. Registration, JWT lifecycle, guards and restricted admin access | Role, expiry and validation tests, logout revocation and inactive account rejection |
+| 3 · Catalog | C2–C3 and A2–A3. Responsive storefront, search, detail, catalog editor and inventory ledger | Combined filters, inactive records, zero stock, duplicate identifiers and concurrent adjustments tested |
+| 4 · Cart | C4. Persistent cart, quantities, current prices and checkout eligibility | Cross-user isolation, stale revisions, invalid quantities and unavailable items tested |
+| 5 · Files | C5. Quarantine, scanning, private downloads, cleanup and selection | Valid synthetic files succeed. Spoofed, oversized, unauthorized and unscanned files fail. |
+| 6 · Placement and review | C6 and A5. Delivery form, quote confirmation, atomic placement and review queue | Requirements walkthrough through rejection and approval, last-pack contention, duplicate retry and rollback pass |
+| 7 · Fulfillment | C7 and A6–A7. Tracking, history, admin transitions, dashboard and reports | Timeline and snapshots survive edits. Illegal transitions fail. Report totals match fixtures at date boundaries. |
+| 8 · Release readiness | End-to-end regression, accessibility, performance, dependency review, MFA, operational and privacy controls | Document test results, restore drill, deployment rollback plan, unresolved risks and required operational sign-offs |
+
+Use synthetic data throughout development. Record test environments, expected and observed results, and any deferred checks. A successful development build alone does not authorize deployment.
+
+## Approval and release checkpoints
+
+Record user approval before scaffolding and review the [Angular support risk](05-frontend-guidelines.md). Keep the requested stack unless a change is explicitly approved.
+
+For the Phase 3.2 migration checkpoint, verify a clean install and a Phase 2 upgrade in isolated MySQL before applying V2–V4 locally. Require successful local Flyway history and unchanged users. The tracker records the completed checks and recovery.
+
+Before production, resolve framework support, reviewer eligibility, retention and MFA including any schema and API changes. Exercise the unrestricted and mixed-cart paths, changed pack details, cleanup racing attachment and duplicate review in the relevant phase tests.

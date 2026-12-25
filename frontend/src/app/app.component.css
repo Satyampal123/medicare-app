@@ -1,0 +1,37 @@
+main {
+  min-height: 100vh;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  padding: 2rem 1rem;
+  background: radial-gradient(ellipse at top left, #d5f4ed, transparent 65%), #f3f8fa;
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  margin-bottom: 1.5rem;
+  font-weight: 750;
+  font-size: 1.6rem;
+  color: #075e54;
+  letter-spacing: -.04em;
+}
+header span {
+  background: #075e54;
+  color: white;
+  border-radius: .7rem;
+  width: 2.4rem;
+  line-height: 2.4rem;
+  font-size: 2rem;
+  text-align: center;
+}
+section {
+  width: min(100%, 28rem);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  background: white;
+  padding: clamp(1.25rem, 6vw, 2.5rem);
+  border: 1px solid #d9e7e4;
+  border-radius: 1.25rem;
+  box-shadow: 0 16px 48px #164f4512;
+}

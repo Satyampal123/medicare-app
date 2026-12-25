@@ -1,0 +1,23 @@
+<p class="eyebrow">CUSTOMER ACCOUNT</p>
+<h1>Create an account</h1>
+<form [formGroup]="form" (ngSubmit)="submit()">
+  <label for="name">Full name</label>
+  <input id="name" autocomplete="name" formControlName="name" maxlength="100" required>
+  @if (form.controls.name.touched && form.controls.name.invalid) {
+    <small role="alert">Enter your name.</small>
+  }
+  <label for="email">Email address</label>
+  <input id="email" type="email" autocomplete="email" formControlName="email" placeholder="you@example.com" required>
+  @if (form.controls.email.touched && form.controls.email.invalid) {
+    <small role="alert">Enter a valid email address.</small>
+  }
+  <label for="password">Password</label>
+  <input id="password" type="password" autocomplete="new-password" formControlName="password" aria-describedby="hint" required>
+  <small id="hint">Use at least 15 characters, up to 72 UTF-8 bytes.</small>
+  @if (form.controls.password.touched && form.controls.password.invalid) {
+    <small role="alert">Choose a password within these limits.</small>
+  }
+  @if (error) { <p role="alert">{{ error }}</p> }
+  <button [disabled]="busy">{{ busy ? 'Creating account…' : 'Create account' }}</button>
+</form>
+<p>Already registered? <a routerLink="/login">Sign in</a></p>
