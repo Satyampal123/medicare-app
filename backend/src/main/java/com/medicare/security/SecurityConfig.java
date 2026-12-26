@@ -27,6 +27,8 @@ public class SecurityConfig {
             .requestCache(c -> c.disable())
             .logout(l -> l.disable())
             .authorizeHttpRequests(a -> a
+                .requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**",
+                    "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/admin/me").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").authenticated()
