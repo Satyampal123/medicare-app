@@ -17,13 +17,17 @@ Registration accepts a nonblank name up to 100 characters, normalized email up t
 | POST /auth/logout | Signed in | All account tokens revoked, 204 |
 | GET /categories  | page, size | Active categories with id and name |
 | GET /medicines | q, categoryId, page, size | Active cards matching both supplied filters, ordered by name then ID ascending |
-| GET /medicines/{id}  | None | Active card plus description |
+| GET /medicines/{id} | Required positive int64 path ID | One active card plus description, including out-of-stock medicines |
 
 For `GET /api/v1/medicines`, omit either filter to leave it unrestricted. The server trims surrounding whitespace from `q` and matches a case-insensitive literal substring of the medicine name or manufacturer. Percent and underscore are literal characters. Supply one positive decimal 64-bit `categoryId`. Blank search terms and blank, malformed, nonpositive or overflowing IDs return 400 with `INVALID_INPUT` and field errors. An unknown category or no matches returns 200 with an empty items array. Page totals count only matches.
 
 Example: `GET /api/v1/medicines?q=tablet&categoryId=1&page=0&size=20`.
 
 User summary includes id, name, email and role. Card includes id, categoryId, sku, name, manufacturer, pack, imageUrl (nullable), price, inStock and requiresPrescription. Use approved static image assets only.
+
+`GET /api/v1/medicines/{id}` returns a single flat object with the ten card fields above and `description`. The listing omits the description. The image URL is currently null and availability is true only for positive stock. Anonymous visitors, customers and administrators see the same public fields.
+
+Missing and inactive medicines both return 404 `RESOURCE_NOT_FOUND` with empty field errors. Zero and numeric overflow return 400 `INVALID_INPUT` with an `id` field error. Only ASCII digit paths match the public route. Other segments such as `-1` or `abc` follow default denial (401 anonymous, 403 authenticated). Invalid bearer tokens return 401.
 
 ## Customer routes
 

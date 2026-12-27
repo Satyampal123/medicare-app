@@ -11,4 +11,12 @@ public final class MedicineDtos {
                           String imageUrl, @Schema(description = "INR decimal string", example = "80.00") String price,
                           @Schema(description = "True when stock is positive") boolean inStock,
                           boolean requiresPrescription) {}
+
+    @Schema(name = "MedicineDetail", description = "Public medicine card with its full description")
+    public record Detail(long id, long categoryId, String sku, String name, String manufacturer,
+                         String pack, String description,
+                         @Schema(description = "Currently always null", types = {"string", "null"}) String imageUrl,
+                         @Schema(description = "INR decimal string", example = "80.00") String price,
+                         @Schema(description = "True when stock is positive") boolean inStock,
+                         boolean requiresPrescription) {}
 }

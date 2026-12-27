@@ -1,6 +1,6 @@
 # 09 · Progress tracker
 
-**Status on 27 December 2026** — Phase 3.5.3 is complete and verified. Phase 3 (Catalog) remains in progress. Further development requires separate approval.
+**Status on 27 December 2026** — Phase 3.5.4 is complete and verified. Phase 3 (Catalog) remains in progress. Further development requires separate approval.
 
 | Phase | Status | Evidence or next action |
 |---|---|---|
@@ -17,12 +17,19 @@
 | 3.5.1 · Public category listing | Verified | Read-only GET /api/v1/categories returns active IDs and names ordered by name then ID ascending. Page defaults to 0 and size to 20, with sizes 1–100. Invalid pagination returns 400. |
 | 3.5.2 · Public medicine listing | Verified | Read-only GET /api/v1/medicines returns active cards ordered by name then ID ascending. Both listings share page 0 and size 20 defaults, sizes 1–100 and HTTP 400 validation. |
 | 3.5.3 · Medicine search and category filtering | Verified | Optional q and categoryId now work individually and together on the existing medicine listing. |
-| Remaining Catalog features | Pending | Medicine detail, administrative editing, inventory adjustments and history, Angular catalog screens and end-to-end workflows remain pending. |
+| 3.5.4 · Public medicine detail | Verified | Active medicine cards include a description on the detail route only. Missing and inactive medicines return the same safe 404. |
+| Remaining Catalog features | Pending | Administrative editing, inventory adjustments and history, Angular catalog screens and end-to-end workflows remain pending. |
 | 4 · Cart | Not started | C4 |
 | 5 · Files | Not started | C5 |
 | 6 · Placement and review | Not started | C6, A5 |
 | 7 · Fulfillment | Not started | C7, A6–A7 |
 | 8 · Release readiness | Not started | [Release gates](07-security-rules.md) |
+
+## Phase 3.5.4 verification · 27 December 2026
+
+Focused runs passed 6 medicine service, 27 controller, 68 catalog authorization, 4 detail, 5 listing and 5 OpenAPI tests. The Maven package run passed **391/391 across 29 fresh reports**, exit code 0, zero failures, errors or skips. Disposable MySQL 8.0.44 passed Flyway V1–V4 and Hibernate validation for five entities.
+
+The packaged application returned 200 for active synthetic medicines with and without stock, 404 for missing and inactive records and 400 for zero and numeric overflow. OpenAPI documented eight paths and Chrome rendered Swagger UI with the detail operation. Both isolated environments were removed.
 
 ## Phase 3.5.3 verification · 27 December 2026
 
@@ -124,5 +131,6 @@ The remaining work in each entry reflects the status on that date. See the miles
 | 2026-12-25 | Phase 3.4.6.6 and Phase 3.5.1 | Missing-resource handling and public category listing verified by regression and isolated HTTP requests. | Await separate approval for remaining catalog work. |
 | 2026-12-25 | Phase 3.5.2 | Public medicine listing and shared pagination verified. | Await separate approval for Phase 3.5.3. |
 | 2026-12-27 | Phase 3.5.3 | Medicine search, category filtering and Swagger verification passed. | Await separate approval for further work. |
+| 2026-12-27 | Phase 3.5.4 | Public medicine detail verified with isolated HTTP, Swagger and full regression. | Await separate approval for further work. |
 
 For each subsequent change record date, phase, affected features, checks and results, open issues and next action. Mark Verified only with evidence against the [phase exit criteria](08-development-phases.md).

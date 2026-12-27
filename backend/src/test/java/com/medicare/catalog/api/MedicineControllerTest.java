@@ -6,13 +6,16 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.medicare.catalog.application.MedicineQueryService;
 import com.medicare.common.api.PageResponse;
+import com.medicare.common.error.ApiErrorCode;
 import com.medicare.common.error.ApiErrors;
+import com.medicare.common.error.ApiException;
 import com.medicare.common.request.CorrelationIdFilter;
 import com.medicare.common.request.RequestIds;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tools.jackson.databind.ObjectMapper;
@@ -23,6 +26,44 @@ class MedicineControllerTest {
     private final MedicineQueryService service = mock(MedicineQueryService.class);
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new MedicineController(service))
             .setControllerAdvice(new ApiErrors(json)).addFilters(new CorrelationIdFilter()).build();
+
+    @Test
+    void detailHasOnlyApprovedFieldsAndServerId() throws Exception {
+        when(service.detail(42)).thenReturn(new MedicineDtos.Detail(42, 2, "ABC", "Sample", "Maker",
+                "Box", "Full description", null, "20.00", true, false));
+        String client = UUID.randomUUID().toString();
+        var response = mvc.perform(get(PATH + "/42").header(RequestIds.HEADER, client)).andReturn().getResponse();
+        assertEquals(200, response.getStatus());
+        String id = response.getHeader(RequestIds.HEADER);
+        assertNotEquals(client, id);
+        assertEquals(4, UUID.fromString(id).version());
+        assertEquals(json.readTree("""
+                {"id":42,"categoryId":2,"sku":"ABC","name":"Sample","manufacturer":"Maker",
+                 "pack":"Box","description":"Full description","imageUrl":null,"price":"20.00",
+                 "inStock":true,"requiresPrescription":false}
+                """), json.readTree(response.getContentAsByteArray()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "9223372036854775808"})
+    void invalidDetailIdIsRejectedBeforeLookup(String value) throws Exception {
+        var response = mvc.perform(get(PATH + "/" + value)).andReturn().getResponse();
+        assertEquals(400, response.getStatus());
+        assertEquals(Map.of("code", "INVALID_INPUT", "message", "Check your input and try again.",
+                "fieldErrors", Map.of("id", "Invalid value"), "requestId", response.getHeader(RequestIds.HEADER)),
+                json.readValue(response.getContentAsByteArray(), Map.class));
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void missingDetailReturnsSafeNotFound() throws Exception {
+        when(service.detail(42)).thenThrow(new ApiException(ApiErrorCode.RESOURCE_NOT_FOUND));
+        var response = mvc.perform(get(PATH + "/42")).andReturn().getResponse();
+        assertEquals(404, response.getStatus());
+        assertEquals(Map.of("code", "RESOURCE_NOT_FOUND", "message", "Resource not found.",
+                "fieldErrors", Map.of(), "requestId", response.getHeader(RequestIds.HEADER)),
+                json.readValue(response.getContentAsByteArray(), Map.class));
+    }
 
     @Test
     void emptyDefaultPage() throws Exception {

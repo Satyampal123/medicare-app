@@ -14,7 +14,7 @@ These are planned implementation and release checks. No control has been deploye
 
 ## Authorization and input
 
-Deny by default. Allow anonymous access only to registration and login at this stage. Check roles in Spring Security and ownership inside services. Use principal-derived customer IDs. Return 404 for another customer's resource. An administrator may review only a linked pending file. Log every file access attempt and administrative mutation.
+Deny by default. Allow anonymous registration and login POSTs and public GETs for category and medicine listings, numeric medicine details and explicitly permitted Swagger UI and OpenAPI resources. Invalid bearer tokens still fail authentication. Check roles in Spring Security and ownership inside services. Use principal-derived customer IDs. Return 404 for another customer's resource. An administrator may review only a linked pending file. Log every file access attempt and administrative mutation.
 
 Validate request lengths, numeric bounds and allowed fields. Use parameterized persistence queries. Render strings as text, avoid unsafe HTML and restrict image origins. Apply a restrictive Content Security Policy, frame protection, nosniff, HSTS on production HTTPS and no-store on private responses. Limit request sizes at proxy and application.
 

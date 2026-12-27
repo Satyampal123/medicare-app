@@ -1,6 +1,11 @@
 package com.medicare.security;
 
+import com.medicare.catalog.domain.Category;
+import com.medicare.catalog.domain.Medicine;
+import com.medicare.catalog.persistence.CategoryRepository;
+import com.medicare.catalog.persistence.MedicineRepository;
 import com.medicare.support.IsolatedMySqlInitializer;
+import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.*;
 import java.util.*;
@@ -31,6 +36,10 @@ import static org.junit.jupiter.api.Assertions.*;
 class CatalogAuthorizationTest {
     @Value("${local.server.port}") int port;
     @Autowired JdbcTemplate db;
+    @Autowired CategoryRepository categories;
+    @Autowired MedicineRepository medicines;
+    private long medicineId;
+    private long inactiveId;
     @Autowired ObjectMapper json;
     private final HttpClient http = HttpClient.newHttpClient();
     private String customer;
@@ -60,6 +69,16 @@ class CatalogAuthorizationTest {
     void identities() throws Exception {
         customer = login("CUSTOMER");
         admin = login("ADMIN");
+        var category = categories.saveAndFlush(new Category("Authorization " + UUID.randomUUID()));
+        medicineId = medicines.saveAndFlush(sample(category)).id();
+        var inactive = sample(category);
+        inactive.deactivate();
+        inactiveId = medicines.saveAndFlush(inactive).id();
+    }
+
+    private Medicine sample(Category category) {
+        return new Medicine(category, UUID.randomUUID().toString(), "Sample", "Maker", "Pack",
+                "Authorization fixture", null, BigDecimal.ONE, false);
     }
 
     private String login(String role) throws Exception {
@@ -90,12 +109,21 @@ class CatalogAuthorizationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"categories", "medicines", "medicines/123"})
+    @ValueSource(strings = {"categories", "medicines"})
     void publicRead(String path) throws Exception {
-        int status = path.equals("categories") || path.equals("medicines") ? 200 : 204;
-        check("GET", path, null, status);
-        check("GET", path, customer, status);
-        check("GET", path, admin, status);
+        check("GET", path, null, 200);
+        check("GET", path, customer, 200);
+        check("GET", path, admin, 200);
+    }
+
+    @Test
+    void publicDetail() throws Exception {
+        publicRead("medicines/" + medicineId);
+        check("GET", "medicines/" + medicineId, "invalid", 401);
+        for (String token : new String[]{null, customer, admin}) {
+            check("GET", "medicines/" + inactiveId, token, 404);
+            check("GET", "medicines/" + Long.MAX_VALUE, token, 404);
+        }
     }
 
     @ParameterizedTest
@@ -116,7 +144,8 @@ class CatalogAuthorizationTest {
 
     @ParameterizedTest
     @CsvSource({
-        "GET, medicines/abc", "GET, medicines/123/extra", "GET, medicines/123/anything",
+        "GET, medicines/abc", "GET, medicines/-1", "GET, medicines/1.5",
+        "GET, medicines/123/extra", "GET, medicines/123/anything",
         "GET, medicines/", "GET, medicines/123/", "POST, medicines", "PUT, medicines/123",
         "DELETE, categories", "GET, admin/unlisted", "PATCH, admin/categories/abc",
         "DELETE, admin/medicines/123", "GET, admin/medicines/123/adjustments",
@@ -155,7 +184,7 @@ class CatalogAuthorizationTest {
         check("GET", filtered, customer, 200);
         check("GET", filtered, admin, 200);
         check("GET", filtered, "invalid", 401);
-        publicRead("medicines/123?role=ADMIN");
+        publicRead("medicines/" + medicineId + "?role=ADMIN");
         adminOnly("GET", "admin/medicines?page=1");
         deniedByDefault("GET", "medicines/abc?id=123");
         deniedByDefault("POST", "admin/medicines/123/movements?_method=GET");
@@ -199,6 +228,11 @@ class CatalogAuthorizationTest {
                 response.headers().allValues("WWW-Authenticate"));
         if (expected == 200) {
             var page = json.readTree(response.body());
+            if (path.startsWith("medicines/")) {
+                assertEquals(medicineId, page.get("id").asLong());
+                assertEquals("Authorization fixture", page.get("description").asString());
+                return;
+            }
             assertEquals(Set.of("items", "page", "size", "totalElements", "totalPages"), page.propertyNames());
             assertTrue(page.get("items").isArray());
             assertEquals(0, page.get("page").asInt());
@@ -209,6 +243,11 @@ class CatalogAuthorizationTest {
         assertEquals(Set.of("code", "message", "fieldErrors", "requestId"), error.propertyNames());
         assertEquals(ids.get(0), error.get("requestId").asString());
         assertTrue(error.get("fieldErrors").isObject() && error.get("fieldErrors").isEmpty());
+        if (expected == 404) {
+            assertEquals("RESOURCE_NOT_FOUND", error.get("code").asString());
+            assertEquals("Resource not found.", error.get("message").asString());
+            return;
+        }
         assertEquals(expected == 401 ? "UNAUTHORIZED" : "FORBIDDEN", error.get("code").asString());
         assertEquals(expected == 401 ? "Invalid credentials or expired access." : "Access denied.",
                 error.get("message").asString());

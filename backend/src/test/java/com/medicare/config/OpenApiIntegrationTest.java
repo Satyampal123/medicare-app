@@ -58,7 +58,8 @@ class OpenApiIntegrationTest {
         assertEquals("JWT", scheme.get("bearerFormat").asString());
         var paths = spec.get("paths");
         assertEquals(Set.of("/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/me",
-                "/api/v1/admin/me", "/api/v1/auth/logout", "/api/v1/categories", "/api/v1/medicines"),
+                "/api/v1/admin/me", "/api/v1/auth/logout", "/api/v1/categories", "/api/v1/medicines",
+                "/api/v1/medicines/{id}"),
                 paths.propertyNames());
         assertTrue(spec.path("security").isEmpty());
         for (String path : paths.propertyNames()) {
@@ -116,6 +117,27 @@ class OpenApiIntegrationTest {
             assertEquals("#/components/schemas/" + item,
                     spec.at(page.substring(1)).at("/properties/items/items/$ref").asString());
         }
+    }
+
+    @Test
+    void medicineDetailDocumentsRequiredIdAndSeparatePublicSchema() throws Exception {
+        var spec = json.readTree(get("/v3/api-docs", 200));
+        var operation = spec.get("paths").get("/api/v1/medicines/{id}").get("get");
+        assertTrue(operation.path("security").isEmpty());
+        assertEquals(1, operation.get("parameters").size());
+        var id = operation.at("/parameters/0");
+        assertEquals("id", id.get("name").asString());
+        assertEquals("path", id.get("in").asString());
+        assertTrue(id.get("required").asBoolean());
+        assertEquals("int64", id.at("/schema/format").asString());
+        assertEquals(1, id.at("/schema/minimum").asInt());
+        assertEquals("#/components/schemas/MedicineDetail",
+                operation.at("/responses/200/content").iterator().next().at("/schema/$ref").asString());
+        assertEquals("#/components/schemas/Problem",
+                operation.at("/responses/404/content/application~1json/schema/$ref").asString());
+        assertEquals(Set.of("id", "categoryId", "sku", "name", "manufacturer", "pack", "description",
+                "imageUrl", "price", "inStock", "requiresPrescription"),
+                spec.at("/components/schemas/MedicineDetail/properties").propertyNames());
     }
 
     @Test

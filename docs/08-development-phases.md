@@ -2,14 +2,15 @@
 
 ## Status on 27 December 2026
 
-**Phase 3 · Catalog is in progress.** Public listing, medicine search and category filtering are verified through Phase 3.5.3. See the [progress tracker](09-progress-tracker.md) for the test results.
+**Phase 3 · Catalog is in progress.** Public listing, medicine search, category filtering and medicine detail APIs are verified through Phase 3.5.4. See the [progress tracker](09-progress-tracker.md) for the test results.
 
 | Status | Scope |
 |---|---|
 | Completed and verified | Foundation, identity, pre-flight and migrations through V4. Phase 3.3 added the category, medicine, inventory movement and audit event entities and repositories. |
 | Verified backend infrastructure | Shared API errors, request correlation, catalog authorization rules and audit infrastructure through Phase 3.4.6.5. The audit writer and a category change committed or rolled back together in integration tests. |
 | Implemented components awaiting business integration | Domain operations, repository locking, inventory movement recording and the audit writer are available to future services. Production catalog and inventory services do not yet coordinate these operations. |
-| Pending Catalog features | C2–C3 Angular storefront and medicine detail. A2–A3 catalog editing, stock adjustments and movement history. Remaining workflows and end-to-end verification require separate approval. |
+| Pending Catalog features | C2–C3 Angular storefront and detail screens. A2–A3 catalog editing, stock adjustments and movement history. Remaining workflows and end-to-end verification require separate approval. |
+| Phase 3.5.4 · Public medicine detail | Verified read-only GET /api/v1/medicines/{id}, including availability, prescription flag, description, numeric validation and identical 404 handling for inactive and missing medicines. |
 | Phase 3.5.3 · Medicine search and category filtering | Verified optional case-insensitive literal name or manufacturer search combined with one category ID. Active-only results keep the same ordering, pagination and card fields. See the [API contract](06-api-documentation.md). |
 | Phase 3.5.2 · Public medicine listing | Read-only `GET /api/v1/medicines` lists active medicines in ascending name and ID order. Default page 0, size 20, sizes 1–100. Return only id, categoryId, sku, name, manufacturer, pack, imageUrl (null), price (decimal string), inStock and requiresPrescription. Invalid pagination returns 400. |
 | Phase 3.5.1 · Public category listing | Read-only `GET /api/v1/categories` returns active category IDs and names ordered by name then ID, both ascending. Default page 0, size 20. Accept sizes 1–100. Verify empty pages, pagination metadata, HTTP 400 for invalid input, request correlation and public access with existing JWT rules. |
