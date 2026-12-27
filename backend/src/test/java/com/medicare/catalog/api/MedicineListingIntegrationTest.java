@@ -86,14 +86,60 @@ class MedicineListingIntegrationTest {
         assertEquals(movements, db.queryForObject("select count(*) from inventory_movements", Long.class));
     }
 
+    private void assertPage(String query, int page, int size, int total, Medicine... expected) throws Exception {
+        var response = get(query);
+        assertEquals(200, response.statusCode(), query);
+        var result = json.readTree(response.body());
+        assertEquals(page, result.get("page").asInt());
+        assertEquals(size, result.get("size").asInt());
+        assertEquals(total, result.get("totalElements").asInt());
+        assertEquals((total + size - 1) / size, result.get("totalPages").asInt());
+        var items = result.get("items");
+        assertTrue(items.isArray());
+        assertEquals(expected.length, items.size());
+        for (int i = 0; i < expected.length; i++) {
+            assertEquals(expected[i].id().longValue(), items.get(i).get("id").asLong());
+        }
+    }
+
+    @Test
+    void combinesLiteralNameAndManufacturerSearchWithCategoryAcrossPages() throws Exception {
+        String key = UUID.randomUUID().toString();
+        var first = categories.saveAndFlush(new Category("First " + key));
+        var other = categories.saveAndFlush(new Category("Other " + key));
+        var a = fixture(first, "Paracetamol " + key + " Tablet", true);
+        var b = fixture(first, a.name(), false);
+        var maker = new Medicine(first, UUID.randomUUID().toString(), "Capsule",
+                "Labs " + key + " Pharma", "Pack", "Sample", null, BigDecimal.TEN, false);
+        var unrelated = fixture(first, "Zinc 10%_a", false);
+        var outside = fixture(other, "Drops " + key, false);
+        var hidden = fixture(first, "Inactive " + key, false);
+        hidden.deactivate();
+        medicines.saveAllAndFlush(List.of(a, b, maker, unrelated, outside, hidden));
+
+        String category = "categoryId=" + first.id();
+        String combined = "?q=" + key + "&" + category;
+        assertPage("?q=RaCeTaMoL&" + category, 0, 20, 2, a, b);
+        assertPage("?q=LaBs&" + category, 0, 20, 1, maker);
+        assertPage("?q=" + key, 0, 20, 4, maker, outside, a, b);
+        assertPage("?" + category, 0, 20, 4, maker, a, b, unrelated);
+        assertPage(combined, 0, 20, 3, maker, a, b);
+        assertPage(combined + "&size=2&page=0", 0, 2, 3, maker, a);
+        assertPage(combined + "&size=2&page=1", 1, 2, 3, b);
+        assertPage("?q=%25&" + category, 0, 20, 1, unrelated);
+        assertPage("?q=_&" + category, 0, 20, 1, unrelated);
+        assertPage("?q=absent-" + key, 0, 20, 0);
+        assertPage("?categoryId=" + Long.MAX_VALUE, 0, 20, 0);
+    }
+
     @ParameterizedTest
-    @ValueSource(strings = {"?q=paracetamol", "?categoryId=1", "?q=paracetamol&categoryId=1"})
-    void rejectsDeferredParameters(String query) throws Exception {
+    @ValueSource(strings = {"?q=%20%20", "?categoryId=0", "?q=&categoryId=invalid"})
+    void rejectsInvalidFilters(String query) throws Exception {
         var response = get(query);
         assertEquals(400, response.statusCode());
         var fields = new TreeMap<String, String>();
-        if (query.contains("q=")) fields.put("q", "Unsupported parameter");
-        if (query.contains("categoryId=")) fields.put("categoryId", "Unsupported parameter");
+        if (query.contains("q=")) fields.put("q", "Invalid value");
+        if (query.contains("categoryId=")) fields.put("categoryId", "Invalid value");
         assertEquals(Map.of("code", "INVALID_INPUT", "message", "Check your input and try again.",
                 "fieldErrors", fields, "requestId", response.headers().firstValue("X-Request-ID").orElseThrow()),
                 json.readValue(response.body(), Map.class));

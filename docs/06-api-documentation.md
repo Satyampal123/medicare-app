@@ -15,9 +15,13 @@ Registration accepts a nonblank name up to 100 characters, normalized email up t
 | POST /auth/login | email, password | 200 with accessToken, expiresAt (UTC timestamp) and user (summary) |
 | GET /auth/me | Signed in | Current user summary |
 | POST /auth/logout | Signed in | All account tokens revoked, 204 |
-| GET /categories (planned) | page, size | Active categories with id and name |
-| GET /medicines (planned) | q, categoryId, page, size | Active cards matching case-insensitive name or manufacturer substring |
-| GET /medicines/{id} (planned) | None | Active card plus description |
+| GET /categories  | page, size | Active categories with id and name |
+| GET /medicines | q, categoryId, page, size | Active cards matching both supplied filters, ordered by name then ID ascending |
+| GET /medicines/{id}  | None | Active card plus description |
+
+For `GET /api/v1/medicines`, omit either filter to leave it unrestricted. The server trims surrounding whitespace from `q` and matches a case-insensitive literal substring of the medicine name or manufacturer. Percent and underscore are literal characters. Supply one positive decimal 64-bit `categoryId`. Blank search terms and blank, malformed, nonpositive or overflowing IDs return 400 with `INVALID_INPUT` and field errors. An unknown category or no matches returns 200 with an empty items array. Page totals count only matches.
+
+Example: `GET /api/v1/medicines?q=tablet&categoryId=1&page=0&size=20`.
 
 User summary includes id, name, email and role. Card includes id, categoryId, sku, name, manufacturer, pack, imageUrl (nullable), price, inStock and requiresPrescription. Use approved static image assets only.
 

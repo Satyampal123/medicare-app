@@ -1,6 +1,6 @@
 # 09 · Progress tracker
 
-**Status on 25 December 2026** — Phase 3.5.2 is complete and verified. Phase 3 (Catalog) remains in progress. Further development requires separate approval.
+**Status on 27 December 2026** — Phase 3.5.3 is complete and verified. Phase 3 (Catalog) remains in progress. Further development requires separate approval.
 
 | Phase | Status | Evidence or next action |
 |---|---|---|
@@ -16,12 +16,19 @@
 | 3.4.6.6 · Missing resources | Verified | 325/325 backend tests passed across 21 classes. Three live requests verified safe 404 responses, trusted correlation and protected 401 behavior. |
 | 3.5.1 · Public category listing | Verified | Read-only GET /api/v1/categories returns active IDs and names ordered by name then ID ascending. Page defaults to 0 and size to 20, with sizes 1–100. Invalid pagination returns 400. |
 | 3.5.2 · Public medicine listing | Verified | Read-only GET /api/v1/medicines returns active cards ordered by name then ID ascending. Both listings share page 0 and size 20 defaults, sizes 1–100 and HTTP 400 validation. |
-| Remaining Catalog features | Pending | Search and category filtering are deferred to Phase 3.5.3. Medicine detail, administrative editing, inventory adjustments and history, Angular catalog screens and end-to-end workflows remain pending. |
+| 3.5.3 · Medicine search and category filtering | Verified | Optional q and categoryId now work individually and together on the existing medicine listing. |
+| Remaining Catalog features | Pending | Medicine detail, administrative editing, inventory adjustments and history, Angular catalog screens and end-to-end workflows remain pending. |
 | 4 · Cart | Not started | C4 |
 | 5 · Files | Not started | C5 |
 | 6 · Placement and review | Not started | C6, A5 |
 | 7 · Fulfillment | Not started | C7, A6–A7 |
 | 8 · Release readiness | Not started | [Release gates](07-security-rules.md) |
+
+## Phase 3.5.3 verification · 27 December 2026
+
+Focused runs passed 23 controller, 3 service, 66 authorization, 5 medicine integration and 4 OpenAPI tests. Synthetic MySQL data verified case-insensitive name and manufacturer matches, literal wildcard characters, combined filters, inactive exclusion, stable ties, filtered counts and empty pages. Invalid filters returned correlated 400 responses.
+
+Maven package passed **377/377 tests across 28 fresh reports**, zero failures, errors or skips, exit code 0. Disposable MySQL 8.0.44 passed V1–V4 and Hibernate validation. The packaged application returned 200 for six anonymous listing requests on a separate empty schema. OpenAPI exposed both filters and Chrome rendered Swagger UI. Both disposable environments were cleaned up.
 
 ## Phase 3.5.2 verification · 25 December 2026
 
@@ -116,5 +123,6 @@ The remaining work in each entry reflects the status on that date. See the miles
 | 2026-12-25 | DOC-1 documentation synchronization | Reconciled contributor instructions, roadmap and tracker with the verified regression. | Clarify the Phase 3.4.6.6 objective before seeking implementation approval. |
 | 2026-12-25 | Phase 3.4.6.6 and Phase 3.5.1 | Missing-resource handling and public category listing verified by regression and isolated HTTP requests. | Await separate approval for remaining catalog work. |
 | 2026-12-25 | Phase 3.5.2 | Public medicine listing and shared pagination verified. | Await separate approval for Phase 3.5.3. |
+| 2026-12-27 | Phase 3.5.3 | Medicine search, category filtering and Swagger verification passed. | Await separate approval for further work. |
 
 For each subsequent change record date, phase, affected features, checks and results, open issues and next action. Mark Verified only with evidence against the [phase exit criteria](08-development-phases.md).

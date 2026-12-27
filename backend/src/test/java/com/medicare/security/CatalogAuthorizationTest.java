@@ -150,6 +150,11 @@ class CatalogAuthorizationTest {
 
     @Test
     void queryDoesNotChangeAccess() throws Exception {
+        String filtered = "medicines?q=tablet&categoryId=1";
+        check("GET", filtered, null, 200);
+        check("GET", filtered, customer, 200);
+        check("GET", filtered, admin, 200);
+        check("GET", filtered, "invalid", 401);
         publicRead("medicines/123?role=ADMIN");
         adminOnly("GET", "admin/medicines?page=1");
         deniedByDefault("GET", "medicines/abc?id=123");

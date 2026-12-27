@@ -98,8 +98,18 @@ class OpenApiIntegrationTest {
         for (String route : Set.of("categories", "medicines")) {
             JsonNode operation = spec.get("paths").get("/api/v1/" + route).get("get");
             var params = operation.get("parameters");
-            assertEquals(2, params.size());
-            for (var param : params) assertTrue(Set.of("page", "size").contains(param.get("name").asString()));
+            var expected = route.equals("categories") ? Set.of("page", "size")
+                    : Set.of("page", "size", "q", "categoryId");
+            assertEquals(expected.size(), params.size());
+            var names = new java.util.HashSet<String>();
+            for (var param : params) {
+                String name = param.get("name").asString();
+                names.add(name);
+                assertFalse(param.get("description").asString().isBlank());
+                if (name.equals("categoryId")) assertEquals(1, param.at("/schema/minimum").asInt());
+                if (name.equals("q")) assertEquals(1, param.at("/schema/minLength").asInt());
+            }
+            assertEquals(expected, names);
             var response = operation.at("/responses/200/content");
             var page = response.iterator().next().at("/schema/$ref").asString();
             String item = route.equals("categories") ? "CategorySummary" : "MedicineSummary";

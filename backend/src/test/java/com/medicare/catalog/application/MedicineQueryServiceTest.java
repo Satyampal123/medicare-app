@@ -40,7 +40,7 @@ class MedicineQueryServiceTest {
                 .thenReturn(new PageImpl<>(List.of(medicine), request, 3));
         var item = new Summary(11, 9, "TEST-11", "Sample", "Maker", "Box", null, "80.00", available, true);
         assertEquals(new PageResponse<>(List.of(item), 1, 2, 3, 2),
-                new MedicineQueryService(repository).list(1, 2));
+                new MedicineQueryService(repository).list(1, 2, null, null));
         verify(medicine, never()).imageKey();
     }
 }
