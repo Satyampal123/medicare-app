@@ -1,6 +1,11 @@
 package com.medicare.security;
 
+import com.medicare.catalog.domain.Category;
+import com.medicare.catalog.domain.Medicine;
+import com.medicare.catalog.persistence.CategoryRepository;
+import com.medicare.catalog.persistence.MedicineRepository;
 import com.medicare.support.IsolatedMySqlInitializer;
+import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.*;
 import java.util.*;
@@ -31,6 +36,10 @@ import static org.junit.jupiter.api.Assertions.*;
 class CatalogAuthorizationTest {
     @Value("${local.server.port}") int port;
     @Autowired JdbcTemplate db;
+    @Autowired CategoryRepository categories;
+    @Autowired MedicineRepository medicines;
+    private long medicineId;
+    private long inactiveId;
     @Autowired ObjectMapper json;
     private final HttpClient http = HttpClient.newHttpClient();
     private String customer;
@@ -43,7 +52,7 @@ class CatalogAuthorizationTest {
     static class Probe {
         @RequestMapping({"/categories", "/medicines", "/medicines/", "/medicines/{id}",
             "/medicines/{id}/", "/medicines/{id}/{extra}", "/admin/categories",
-            "/admin/categories/{id}", "/admin/medicines", "/admin/medicines/{id}",
+            "/admin/categories/{id}", "/admin/medicines/{id}",
             "/admin/medicines/{id}/adjustments", "/admin/medicines/{id}/movements", "/admin/unlisted",
             "/categories/", "/categories/{id}", "/medicines-extra", "/Medicines",
             "/admin/categories/", "/admin/medicines/", "/admin/medicines/{id}/",
@@ -54,12 +63,27 @@ class CatalogAuthorizationTest {
         ResponseEntity<Void> reached() {
             return ResponseEntity.noContent().header("X-Catalog-Probe", "reached").build();
         }
+
+        @RequestMapping(value = "/admin/medicines", method = {RequestMethod.POST, RequestMethod.PATCH})
+        ResponseEntity<Void> medicineWrites() {
+            return reached();
+        }
     }
 
     @BeforeAll
     void identities() throws Exception {
         customer = login("CUSTOMER");
         admin = login("ADMIN");
+        var category = categories.saveAndFlush(new Category("Authorization " + UUID.randomUUID()));
+        medicineId = medicines.saveAndFlush(sample(category)).id();
+        var inactive = sample(category);
+        inactive.deactivate();
+        inactiveId = medicines.saveAndFlush(inactive).id();
+    }
+
+    private Medicine sample(Category category) {
+        return new Medicine(category, UUID.randomUUID().toString(), "Sample", "Maker", "Pack",
+                "Authorization fixture", null, BigDecimal.ONE, false);
     }
 
     private String login(String role) throws Exception {
@@ -90,17 +114,25 @@ class CatalogAuthorizationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"categories", "medicines", "medicines/123"})
+    @ValueSource(strings = {"categories", "medicines"})
     void publicRead(String path) throws Exception {
-        int status = path.equals("categories") || path.equals("medicines") ? 200 : 204;
-        check("GET", path, null, status);
-        check("GET", path, customer, status);
-        check("GET", path, admin, status);
+        check("GET", path, null, 200);
+        check("GET", path, customer, 200);
+        check("GET", path, admin, 200);
+    }
+
+    @Test
+    void publicDetail() throws Exception {
+        publicRead("medicines/" + medicineId);
+        check("GET", "medicines/" + medicineId, "invalid", 401);
+        for (String token : new String[]{null, customer, admin}) {
+            check("GET", "medicines/" + inactiveId, token, 404);
+            check("GET", "medicines/" + Long.MAX_VALUE, token, 404);
+        }
     }
 
     @ParameterizedTest
     @CsvSource({
-        "GET, admin/categories", "POST, admin/categories", "PATCH, admin/categories/123",
         "GET, admin/medicines", "POST, admin/medicines", "PATCH, admin/medicines/123",
         "POST, admin/medicines/123/adjustments", "GET, admin/medicines/123/movements"
     })
@@ -108,15 +140,71 @@ class CatalogAuthorizationTest {
         check(method, path, null, 401);
         check(method, path, "invalid", 401);
         check(method, path, customer, 403);
-        check(method, path, admin, 204);
+        boolean listing = method.equals("GET") && path.split("\\?")[0].equals("admin/medicines");
+        check(method, path, admin, listing ? 200 : 204);
         if (method.equals("POST") || method.equals("PATCH")) {
             checkWithBody(method, path, 204);
         }
     }
 
+    @Test
+    void adminPatchRequiresCurrentAdminAndUsesPersistedVersion() throws Exception {
+        var category = categories.saveAndFlush(new Category("Before " + UUID.randomUUID()));
+        String path = "admin/categories/" + category.id();
+        String name = "After " + UUID.randomUUID();
+        String body = json.writeValueAsString(Map.of("name", name, "version", category.version()));
+        check("PATCH", path, null, 401, body);
+        check("PATCH", path, "invalid", 401, body);
+        check("PATCH", path, customer, 403, body);
+        check("PATCH", path, customer, 403, "{\"role\":\"ADMIN\"}");
+        var response = http.send(request(path).header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + admin).method("PATCH", HttpRequest.BodyPublishers.ofString(body))
+                .build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        assertTrue(response.headers().allValues("X-Catalog-Probe").isEmpty());
+        var updated = json.readTree(response.body());
+        assertEquals(name, updated.get("name").asString());
+        assertEquals(category.version() + 1, updated.get("version").asLong());
+    }
+
+    @Test
+    void adminCategoryCreationRequiresAdminAndUsesProductionController() throws Exception {
+        String path = "admin/categories";
+        String name = "Authorization create " + UUID.randomUUID();
+        String body = json.writeValueAsString(Map.of("name", name));
+        long before = db.queryForObject("select count(*) from audit_events", Long.class);
+        check("POST", path, null, 401, body);
+        check("POST", path, "invalid", 401, body);
+        check("POST", path, customer, 403, body);
+        check("POST", path, customer, 403, "{\"role\":\"ADMIN\"}");
+        assertFalse(categories.existsByNameIgnoreCase(name));
+        assertEquals(before, db.queryForObject("select count(*) from audit_events", Long.class));
+        var response = http.send(request(path).header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + admin).POST(HttpRequest.BodyPublishers.ofString(body)).build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(201, response.statusCode());
+        assertTrue(response.headers().allValues("X-Catalog-Probe").isEmpty());
+        assertEquals(4, UUID.fromString(response.headers().firstValue("X-Request-ID").orElseThrow()).version());
+        assertEquals(name, json.readTree(response.body()).get("name").asString());
+    }
+
+    @Test
+    void adminCategoryListingUsesProductionController() throws Exception {
+        String path = "admin/categories";
+        check("GET", path, null, 401);
+        check("GET", path, "invalid", 401);
+        check("GET", path, customer, 403);
+        check("GET", path, admin, 200);
+        check("GET", path + "?active=false", customer, 403);
+    }
+
     @ParameterizedTest
     @CsvSource({
-        "GET, medicines/abc", "GET, medicines/123/extra", "GET, medicines/123/anything",
+        "GET, medicines/abc", "GET, medicines/-1", "GET, medicines/1.5",
+        "DELETE, admin/categories",
+        "DELETE, admin/categories/123", "PATCH, admin/categories/123/status",
+        "PATCH, admin/categories/-1", "PATCH, admin/categories/1.5",
+        "GET, medicines/123/extra", "GET, medicines/123/anything",
         "GET, medicines/", "GET, medicines/123/", "POST, medicines", "PUT, medicines/123",
         "DELETE, categories", "GET, admin/unlisted", "PATCH, admin/categories/abc",
         "DELETE, admin/medicines/123", "GET, admin/medicines/123/adjustments",
@@ -150,7 +238,12 @@ class CatalogAuthorizationTest {
 
     @Test
     void queryDoesNotChangeAccess() throws Exception {
-        publicRead("medicines/123?role=ADMIN");
+        String filtered = "medicines?q=tablet&categoryId=1";
+        check("GET", filtered, null, 200);
+        check("GET", filtered, customer, 200);
+        check("GET", filtered, admin, 200);
+        check("GET", filtered, "invalid", 401);
+        publicRead("medicines/" + medicineId + "?role=ADMIN");
         adminOnly("GET", "admin/medicines?page=1");
         deniedByDefault("GET", "medicines/abc?id=123");
         deniedByDefault("POST", "admin/medicines/123/movements?_method=GET");
@@ -194,9 +287,14 @@ class CatalogAuthorizationTest {
                 response.headers().allValues("WWW-Authenticate"));
         if (expected == 200) {
             var page = json.readTree(response.body());
+            if (path.startsWith("medicines/")) {
+                assertEquals(medicineId, page.get("id").asLong());
+                assertEquals("Authorization fixture", page.get("description").asString());
+                return;
+            }
             assertEquals(Set.of("items", "page", "size", "totalElements", "totalPages"), page.propertyNames());
             assertTrue(page.get("items").isArray());
-            assertEquals(0, page.get("page").asInt());
+            assertEquals(path.equals("admin/medicines?page=1") ? 1 : 0, page.get("page").asInt());
             assertEquals(20, page.get("size").asInt());
             return;
         }
@@ -204,6 +302,11 @@ class CatalogAuthorizationTest {
         assertEquals(Set.of("code", "message", "fieldErrors", "requestId"), error.propertyNames());
         assertEquals(ids.get(0), error.get("requestId").asString());
         assertTrue(error.get("fieldErrors").isObject() && error.get("fieldErrors").isEmpty());
+        if (expected == 404) {
+            assertEquals("RESOURCE_NOT_FOUND", error.get("code").asString());
+            assertEquals("Resource not found.", error.get("message").asString());
+            return;
+        }
         assertEquals(expected == 401 ? "UNAUTHORIZED" : "FORBIDDEN", error.get("code").asString());
         assertEquals(expected == 401 ? "Invalid credentials or expired access." : "Access denied.",
                 error.get("message").asString());
