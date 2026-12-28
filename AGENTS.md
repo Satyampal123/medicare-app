@@ -4,6 +4,8 @@ Read this file first for every task. Check the [tracker](docs/09-progress-tracke
 
 ## Current boundary
 
+Phase 3.7.1 verified ADMIN-only `GET /api/v1/admin/medicines` on 28 December 2026. Include both activity states and inactive categories by default. Support only `q`, `categoryId`, `active`, `lowStock`, `page` and `size`. Keep image keys private and image URLs null. Share literal search, category matching and conditional fetches through `MedicineSpecifications`. Keep the public active-only restriction explicit. Admin listing must never write data or audit events. Medicine writes remain pending separate approval and must follow the locking protocol below.
+
 As of 28 December 2026, Phases 3.6.1–3.6.3 verified ADMIN-only category listing, creation and PATCH updates. Keep listings read-only. Category creation and edits must commit or roll back with their corresponding audit events. Phase 3.6 and Phase 3 (Catalog) remain in progress. See the [tracker](docs/09-progress-tracker.md) for regression evidence and remaining work.
 
 Preserve the expected-version check and category write lock for deactivation. Future medicine creation, activation and reassignment must lock and recheck the target category before establishing an active reference. Lock existing medicines before categories when both are needed. See [architecture](docs/02-architecture.md).

@@ -52,7 +52,7 @@ class CatalogAuthorizationTest {
     static class Probe {
         @RequestMapping({"/categories", "/medicines", "/medicines/", "/medicines/{id}",
             "/medicines/{id}/", "/medicines/{id}/{extra}", "/admin/categories",
-            "/admin/categories/{id}", "/admin/medicines", "/admin/medicines/{id}",
+            "/admin/categories/{id}", "/admin/medicines/{id}",
             "/admin/medicines/{id}/adjustments", "/admin/medicines/{id}/movements", "/admin/unlisted",
             "/categories/", "/categories/{id}", "/medicines-extra", "/Medicines",
             "/admin/categories/", "/admin/medicines/", "/admin/medicines/{id}/",
@@ -62,6 +62,11 @@ class CatalogAuthorizationTest {
             "/admin/categories/{id}/extra", "/admin/medicines-extra", "/admin-extra/categories"})
         ResponseEntity<Void> reached() {
             return ResponseEntity.noContent().header("X-Catalog-Probe", "reached").build();
+        }
+
+        @RequestMapping(value = "/admin/medicines", method = {RequestMethod.POST, RequestMethod.PATCH})
+        ResponseEntity<Void> medicineWrites() {
+            return reached();
         }
     }
 
@@ -135,7 +140,8 @@ class CatalogAuthorizationTest {
         check(method, path, null, 401);
         check(method, path, "invalid", 401);
         check(method, path, customer, 403);
-        check(method, path, admin, 204);
+        boolean listing = method.equals("GET") && path.split("\\?")[0].equals("admin/medicines");
+        check(method, path, admin, listing ? 200 : 204);
         if (method.equals("POST") || method.equals("PATCH")) {
             checkWithBody(method, path, 204);
         }
@@ -288,7 +294,7 @@ class CatalogAuthorizationTest {
             }
             assertEquals(Set.of("items", "page", "size", "totalElements", "totalPages"), page.propertyNames());
             assertTrue(page.get("items").isArray());
-            assertEquals(0, page.get("page").asInt());
+            assertEquals(path.equals("admin/medicines?page=1") ? 1 : 0, page.get("page").asInt());
             assertEquals(20, page.get("size").asInt());
             return;
         }

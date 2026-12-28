@@ -60,7 +60,7 @@ All paths below include /admin. Require ADMIN for every operation. Admin resourc
 | GET /admin/categories | active, page, size | Verified in 3.6.1. Each item contains only id, name, active and version. |
 | POST /admin/categories | name | Verified in 3.6.2. Returns 201 with id, name, active and version. |
 | PATCH /admin/categories/{id} | version and at least one of name or active | Verified in 3.6.3. Returns 200 with id, name, active and version. |
-| GET /admin/medicines | q, categoryId, active, lowStock, page, size | Full records including stock and activity |
+| GET /admin/medicines | q, categoryId, active, lowStock, page, size | Verified in 3.7.1. Read-only administrative page including stock and activity. |
 | POST /admin/medicines | sku, categoryId, name, manufacturer, pack, description, price, requiresPrescription, optional imageKey | Active medicine with zero stock, 201 |
 | PATCH /admin/medicines/{id} | Creation fields except sku, plus active | Updated medicine |
 | POST /admin/medicines/{id}/adjustments | delta, reason, version | Movement and updated stock/version, 201 |
@@ -76,6 +76,17 @@ All paths below include /admin. Require ADMIN for every operation. Admin resourc
 | POST /admin/prescriptions/{id}/review | orderVersion, decision APPROVED or REJECTED, reason required for rejection | Updated order detail |
 | GET /admin/dashboard | None | pendingReview, confirmed, packed, shipped and lowStock counts |
 | GET /admin/reports/orders | Required from and to UTC timestamps | countsByStatus, deliveredValue, currency |
+
+**GET /api/v1/admin/medicines** requires ADMIN. It returns both medicine activity states, including medicines in inactive categories. It performs no writes and emits no audit events. Combine supplied filters with AND. Unknown parameters are ignored.
+
+- `q` matches a case-insensitive literal substring of name or manufacturer. Strip surrounding whitespace and reject a blank result. Internal whitespace, percent and underscore are literal.
+- `categoryId` accepts ASCII digits representing a positive signed 64-bit integer. Unknown IDs yield an empty page.
+- `active` and `lowStock` accept only lowercase `true` or `false`. Omission leaves that filter unrestricted. Low stock means active with 0–10 packs inclusive. False selects inactive medicines or stock above ten. Inactive plus low stock returns an empty page.
+- `page` defaults to 0 and `size` to 20. Both require ASCII digits within signed 32-bit range. Size must be 1–100 and the offset must fit a signed 32-bit integer.
+
+HTTP 200 returns the standard page ordered by name then ID ascending. Pages beyond the end retain matching totals. Each item contains only `id`, `categoryId`, `categoryName`, `sku`, `name`, `manufacturer`, `pack`, `description`, `imageUrl` (null, storage key private), `price` (two-decimal INR string), `stock` (packs), `requiresPrescription`, `active` and `version`.
+
+Errors use the shared response with trusted request ID. Invalid input returns 400 `INVALID_INPUT` with field errors, missing or invalid authentication 401 `UNAUTHORIZED`, insufficient role 403 `FORBIDDEN` and unexpected failures 500 `SERVER_ERROR`.
 
 For `GET /api/v1/admin/categories`, omit `active` for both states or send lowercase `true` or `false`. Sort by name then ID ascending. The standard page defaults and limits apply. Blank or invalid filters and invalid pagination return 400 `INVALID_INPUT` with a field error. Missing or invalid authentication returns 401. Authenticated customers receive 403. Listing writes no audit event.
 

@@ -1,6 +1,6 @@
 # 09 · Progress tracker
 
-**Status on 28 December 2026** — Phase 3.6.3 is complete and verified. Phase 3.6 and Phase 3 (Catalog) remain in progress. Further development requires separate approval.
+**Status on 28 December 2026** — Phase 3.7.1 implementation and verification are complete. The local Git commit is pending. Phase 3.7 and Phase 3 (Catalog) remain in progress. Further development requires separate approval.
 
 | Phase | Status | Evidence or next action |
 |---|---|---|
@@ -21,12 +21,27 @@
 | 3.6.1 · Admin category listing | Verified | ADMIN can page through all categories or filter by activity without writing audit events. |
 | 3.6.2 · Admin category creation | Verified | ADMIN can create an active category. The category and its success audit commit atomically. |
 | 3.6.3 · Admin category editing and activation | Verified | ADMIN can rename and change activity through a single versioned PATCH. |
-| Remaining Catalog features | Pending | Medicine administration, inventory adjustments and history, Angular catalog screens and end-to-end workflows remain pending. |
+| 3.7.1 · Admin medicine listing | Verified | Read-only GET with six optional parameters, exact stock and version, private image storage and shared search predicates. |
+| Remaining Catalog features | Pending | Medicine creation, editing and activation, inventory adjustments and history, Angular catalog screens and end-to-end workflows remain pending. |
 | 4 · Cart | Not started | C4 |
 | 5 · Files | Not started | C5 |
 | 6 · Placement and review | Not started | C6, A5 |
 | 7 · Fulfillment | Not started | C7, A6–A7 |
 | 8 · Release readiness | Not started | [Release gates](07-security-rules.md) |
+
+## Phase 3.7.1 verification · 28 December 2026
+
+Focused runs passed 74 controller and service tests, 73 catalog authorization tests, 14 listing and detail integration tests and 9 OpenAPI tests. The full isolated Maven package run passed 535/535 across 39 fresh Surefire reports, including the previous 489 tests. All runs returned zero with no failures, errors or skips.
+
+Two independent disposable MySQL 8.0.44 instances used loopback ports 46023 and 47717, verified UUIDs, restricted accounts, foreign keys and the medicare_test schema. Flyway V1–V4 succeeded and Hibernate validated five entities. A Hibernate statement inspector observed one content query with category fetch and one count without that join for three of four matching rows, with zero standalone category queries. This measures query shape on synthetic data only. Large-scale literal search cost remains unmeasured.
+
+The packaged backend on loopback port 20275 returned 401 anonymously, 403 for CUSTOMER, 200 for ADMIN including empty results and 400 for invalid parameters. Search, category, activity, low-stock boundaries and complement, public visibility, OpenAPI JSON and Chrome-rendered Swagger UI passed. Fresh snapshots of medicines, categories, inventory movements and audit events were unchanged after valid and invalid reads.
+
+Verified executable `backend/target/medicare-3.7.1-verified.jar` has SHA-256 `6894439351DC5B3DB02FB77A12D0F3E29ACD46D34C777783B1FE0EF7B030E13E`. Temporary servers, listeners, build directory and disposable resources were cleaned up. During isolated verification, the development backend remained PID 26188 on port 8080 using 3.6.3. All three original JAR hashes were unchanged. No development database access occurred.
+
+The JAR SHA-256 matched the implementation report. Production source review found no blocking defects. The user confirmed the development backend restarted successfully with `medicare-3.7.1-verified.jar`, Swagger loaded, ADMIN login and role verification succeeded, and the default listing worked. All 18 manual Postman checks for filtering, validation and authorization passed according to the user.
+
+The user reported local MySQL counts of 0 medicines, 3 categories, 0 inventory_movements and 8 audit_events. These counts match the expected state but cannot independently establish that no mutations occurred. With no local medicine records, isolated integration tests verified filtering on populated data.
 
 ## Phase 3.6.3 verification · 28 December 2026
 
@@ -158,5 +173,6 @@ The remaining work in each entry reflects the status on that date. See the miles
 | 2026-12-28 | Phase 3.6.1 | Admin category listing verified with isolated HTTP, Swagger and full regression. | Await separate approval for further work. |
 | 2026-12-28 | Phase 3.6.2 | Admin category creation verified with audit, rollback, concurrency, HTTP, Swagger and full regression. | Await separate approval for further work. |
 | 2026-12-28 | Phase 3.6.3 | Category PATCH verified with concurrent transactions, rollback, isolated HTTP and Swagger. | Await separate approval. |
+| 2026-12-28 | Phase 3.7.1 | Admin medicine listing complete. Regression passed 535/535 across 39 suites. The user confirmed all 18 manual Postman checks. | Local Git commit pending. |
 
 For each subsequent change record date, phase, affected features, checks and results, open issues and next action. Mark Verified only with evidence against the [phase exit criteria](08-development-phases.md).

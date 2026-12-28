@@ -59,14 +59,15 @@ class OpenApiIntegrationTest {
         var paths = spec.get("paths");
         assertEquals(Set.of("/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/me",
                 "/api/v1/admin/me", "/api/v1/auth/logout", "/api/v1/categories", "/api/v1/medicines",
-                "/api/v1/medicines/{id}", "/api/v1/admin/categories", "/api/v1/admin/categories/{id}"),
+                "/api/v1/medicines/{id}", "/api/v1/admin/categories", "/api/v1/admin/categories/{id}",
+                "/api/v1/admin/medicines"),
                 paths.propertyNames());
         assertTrue(spec.path("security").isEmpty());
         for (String path : paths.propertyNames()) {
             String method = path.matches(".*/(register|login|logout)") ? "post" : "get";
             if (path.equals("/api/v1/admin/categories/{id}")) method = "patch";
             var operation = paths.get(path).get(method);
-            if (path.startsWith("/api/v1/admin/categories")) {
+            if (path.startsWith("/api/v1/admin/categories") || path.equals("/api/v1/admin/medicines")) {
                 assertTrue(operation.at("/security/0/bearerAuth").isArray(), path);
             } else if (path.endsWith("/me") || path.endsWith("/logout")) {
                 assertTrue(operation.at("/security/0/bearerAuth").isArray(), path);
@@ -80,6 +81,28 @@ class OpenApiIntegrationTest {
         assertFalse(paths.get("/api/v1/auth/me").at("/get/responses/403").isObject());
         assertTrue(paths.get("/api/v1/auth/register").at("/post/responses/201").isObject());
         assertTrue(paths.get("/api/v1/auth/logout").at("/post/responses/204").isObject());
+    }
+
+    @Test
+    void adminMedicineListingHasDedicatedPageAndSixFilters() throws Exception {
+        var spec = json.readTree(get("/v3/api-docs", 200));
+        var route = spec.get("paths").get("/api/v1/admin/medicines");
+        assertEquals(Set.of("get"), route.propertyNames());
+        var get = route.get("get");
+        assertEquals(Set.of("200", "400", "401", "403", "500"), get.get("responses").propertyNames());
+        var names = new java.util.HashSet<String>();
+        for (var param : get.get("parameters")) {
+            assertEquals("query", param.get("in").asString());
+            assertTrue(names.add(param.get("name").asString()));
+            assertFalse(param.get("description").asString().isBlank());
+        }
+        assertEquals(Set.of("q", "categoryId", "active", "lowStock", "page", "size"), names);
+        var page = get.at("/responses/200/content").iterator().next().at("/schema/$ref").asString();
+        assertEquals("#/components/schemas/AdminMedicine",
+                spec.at(page.substring(1)).at("/properties/items/items/$ref").asString());
+        assertEquals(Set.of("id", "categoryId", "categoryName", "sku", "name", "manufacturer", "pack",
+                "description", "imageUrl", "price", "stock", "requiresPrescription", "active", "version"),
+                spec.at("/components/schemas/AdminMedicine/properties").propertyNames());
     }
 
     @Test
