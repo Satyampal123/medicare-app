@@ -57,7 +57,7 @@ All paths below include /admin. Require ADMIN for every operation. Admin resourc
 
 | Method and path | Input | Result |
 |---|---|---|
-| GET /admin/categories | active, page, size | Categories including activity |
+| GET /admin/categories | active, page, size | Verified in 3.6.1. Each item contains only id, name, active and version. |
 | POST /admin/categories | name | Active category, 201 |
 | PATCH /admin/categories/{id} | name, active | Updated category |
 | GET /admin/medicines | q, categoryId, active, lowStock, page, size | Full records including stock and activity |
@@ -76,6 +76,8 @@ All paths below include /admin. Require ADMIN for every operation. Admin resourc
 | POST /admin/prescriptions/{id}/review | orderVersion, decision APPROVED or REJECTED, reason required for rejection | Updated order detail |
 | GET /admin/dashboard | None | pendingReview, confirmed, packed, shipped and lowStock counts |
 | GET /admin/reports/orders | Required from and to UTC timestamps | countsByStatus, deliveredValue, currency |
+
+For `GET /api/v1/admin/categories`, omit `active` for both states or send lowercase `true` or `false`. Sort by name then ID ascending. The standard page defaults and limits apply. Blank or invalid filters and invalid pagination return 400 `INVALID_INPUT` with a field error. Missing or invalid authentication returns 401. Authenticated customers receive 403. Listing writes no audit event. Category creation and editing remain pending.
 
 Low stock means an active medicine with at most ten packs, including zero. Reports use orders created in [from, to), grouped by current state. Sum current DELIVERED totals only. This measures the selected order cohort, not cash receipts during the period.
 

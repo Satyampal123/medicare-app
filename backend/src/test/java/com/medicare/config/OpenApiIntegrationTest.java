@@ -59,13 +59,15 @@ class OpenApiIntegrationTest {
         var paths = spec.get("paths");
         assertEquals(Set.of("/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/me",
                 "/api/v1/admin/me", "/api/v1/auth/logout", "/api/v1/categories", "/api/v1/medicines",
-                "/api/v1/medicines/{id}"),
+                "/api/v1/medicines/{id}", "/api/v1/admin/categories"),
                 paths.propertyNames());
         assertTrue(spec.path("security").isEmpty());
         for (String path : paths.propertyNames()) {
             String method = path.matches(".*/(register|login|logout)") ? "post" : "get";
             var operation = paths.get(path).get(method);
-            if (path.endsWith("/me") || path.endsWith("/logout")) {
+            if (path.equals("/api/v1/admin/categories")) {
+                assertTrue(operation.at("/security/0/bearerAuth").isArray(), path);
+            } else if (path.endsWith("/me") || path.endsWith("/logout")) {
                 assertTrue(operation.at("/security/0/bearerAuth").isArray(), path);
                 assertTrue(operation.path("parameters").isEmpty(), path);
             } else {
@@ -138,6 +140,34 @@ class OpenApiIntegrationTest {
         assertEquals(Set.of("id", "categoryId", "sku", "name", "manufacturer", "pack", "description",
                 "imageUrl", "price", "inStock", "requiresPrescription"),
                 spec.at("/components/schemas/MedicineDetail/properties").propertyNames());
+    }
+
+    @Test
+    void documentsAdminCategoryListing() throws Exception {
+        var spec = json.readTree(get("/v3/api-docs", 200));
+        var route = spec.get("paths").get("/api/v1/admin/categories");
+        assertEquals(Set.of("get"), route.propertyNames());
+        var operation = route.get("get");
+        assertFalse(operation.get("summary").asString().isBlank());
+        assertFalse(operation.get("description").asString().isBlank());
+        var names = new java.util.HashSet<String>();
+        for (var parameter : operation.get("parameters")) {
+            assertEquals("query", parameter.get("in").asString());
+            assertFalse(parameter.path("required").asBoolean(false));
+            String name = parameter.get("name").asString();
+            assertTrue(names.add(name));
+            assertEquals(name.equals("active") ? "boolean" : "integer", parameter.at("/schema/type").asString());
+        }
+        assertEquals(Set.of("page", "size", "active"), names);
+        for (String status : Set.of("400", "401", "403")) {
+            assertEquals("#/components/schemas/Problem",
+                    operation.at("/responses/" + status + "/content/application~1json/schema/$ref").asString());
+        }
+        var page = operation.at("/responses/200/content").iterator().next().at("/schema/$ref").asString();
+        assertEquals("#/components/schemas/AdminCategory",
+                spec.at(page.substring(1)).at("/properties/items/items/$ref").asString());
+        assertEquals(Set.of("id", "name", "active", "version"),
+                spec.at("/components/schemas/AdminCategory/properties").propertyNames());
     }
 
     @Test

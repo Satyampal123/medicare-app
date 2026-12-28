@@ -128,7 +128,7 @@ class CatalogAuthorizationTest {
 
     @ParameterizedTest
     @CsvSource({
-        "GET, admin/categories", "POST, admin/categories", "PATCH, admin/categories/123",
+        "POST, admin/categories", "PATCH, admin/categories/123",
         "GET, admin/medicines", "POST, admin/medicines", "PATCH, admin/medicines/123",
         "POST, admin/medicines/123/adjustments", "GET, admin/medicines/123/movements"
     })
@@ -142,9 +142,20 @@ class CatalogAuthorizationTest {
         }
     }
 
+    @Test
+    void adminCategoryListingUsesProductionController() throws Exception {
+        String path = "admin/categories";
+        check("GET", path, null, 401);
+        check("GET", path, "invalid", 401);
+        check("GET", path, customer, 403);
+        check("GET", path, admin, 200);
+        check("GET", path + "?active=false", customer, 403);
+    }
+
     @ParameterizedTest
     @CsvSource({
         "GET, medicines/abc", "GET, medicines/-1", "GET, medicines/1.5",
+        "DELETE, admin/categories",
         "GET, medicines/123/extra", "GET, medicines/123/anything",
         "GET, medicines/", "GET, medicines/123/", "POST, medicines", "PUT, medicines/123",
         "DELETE, categories", "GET, admin/unlisted", "PATCH, admin/categories/abc",

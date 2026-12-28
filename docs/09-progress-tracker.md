@@ -1,6 +1,6 @@
 # 09 · Progress tracker
 
-**Status on 27 December 2026** — Phase 3.5.4 is complete and verified. Phase 3 (Catalog) remains in progress. Further development requires separate approval.
+**Status on 28 December 2026** — Phase 3.6.1 is complete and verified. Phase 3.6 and Phase 3 (Catalog) remain in progress. Further development requires separate approval.
 
 | Phase | Status | Evidence or next action |
 |---|---|---|
@@ -18,12 +18,19 @@
 | 3.5.2 · Public medicine listing | Verified | Read-only GET /api/v1/medicines returns active cards ordered by name then ID ascending. Both listings share page 0 and size 20 defaults, sizes 1–100 and HTTP 400 validation. |
 | 3.5.3 · Medicine search and category filtering | Verified | Optional q and categoryId now work individually and together on the existing medicine listing. |
 | 3.5.4 · Public medicine detail | Verified | Active medicine cards include a description on the detail route only. Missing and inactive medicines return the same safe 404. |
+| 3.6.1 · Admin category listing | Verified | ADMIN can page through all categories or filter by activity without writing audit events. |
 | Remaining Catalog features | Pending | Administrative editing, inventory adjustments and history, Angular catalog screens and end-to-end workflows remain pending. |
 | 4 · Cart | Not started | C4 |
 | 5 · Files | Not started | C5 |
 | 6 · Placement and review | Not started | C6, A5 |
 | 7 · Fulfillment | Not started | C7, A6–A7 |
 | 8 · Release readiness | Not started | [Release gates](07-security-rules.md) |
+
+## Phase 3.6.1 verification · 28 December 2026
+
+Focused runs passed 3 service, 18 controller, 69 authorization, 1 administrative category integration and 6 OpenAPI tests. Maven package passed **415/415 across 32 fresh Surefire reports** with exit code 0 and no failures, errors or skips. Disposable MySQL 8.0.44 passed Flyway V1–V4 and Hibernate validation for five entities.
+
+HTTP tests verified ADMIN access, customer denial, anonymous and invalid bearer rejection, ordered pages for both activity states and unchanged category data and audit count. The isolated packaged application returned 401 for anonymous access and 200 for public listings. Chrome rendered the new Swagger operation. Both disposable environments were cleaned up.
 
 ## Phase 3.5.4 verification · 27 December 2026
 
@@ -132,5 +139,6 @@ The remaining work in each entry reflects the status on that date. See the miles
 | 2026-12-25 | Phase 3.5.2 | Public medicine listing and shared pagination verified. | Await separate approval for Phase 3.5.3. |
 | 2026-12-27 | Phase 3.5.3 | Medicine search, category filtering and Swagger verification passed. | Await separate approval for further work. |
 | 2026-12-27 | Phase 3.5.4 | Public medicine detail verified with isolated HTTP, Swagger and full regression. | Await separate approval for further work. |
+| 2026-12-28 | Phase 3.6.1 | Admin category listing verified with isolated HTTP, Swagger and full regression. | Await separate approval for further work. |
 
 For each subsequent change record date, phase, affected features, checks and results, open issues and next action. Mark Verified only with evidence against the [phase exit criteria](08-development-phases.md).
