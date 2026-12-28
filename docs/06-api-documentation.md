@@ -59,7 +59,7 @@ All paths below include /admin. Require ADMIN for every operation. Admin resourc
 |---|---|---|
 | GET /admin/categories | active, page, size | Verified in 3.6.1. Each item contains only id, name, active and version. |
 | POST /admin/categories | name | Verified in 3.6.2. Returns 201 with id, name, active and version. |
-| PATCH /admin/categories/{id} | name, active | Updated category |
+| PATCH /admin/categories/{id} | version and at least one of name or active | Verified in 3.6.3. Returns 200 with id, name, active and version. |
 | GET /admin/medicines | q, categoryId, active, lowStock, page, size | Full records including stock and activity |
 | POST /admin/medicines | sku, categoryId, name, manufacturer, pack, description, price, requiresPrescription, optional imageKey | Active medicine with zero stock, 201 |
 | PATCH /admin/medicines/{id} | Creation fields except sku, plus active | Updated medicine |
@@ -81,7 +81,29 @@ For `GET /api/v1/admin/categories`, omit `active` for both states or send lowerc
 
 For `POST /api/v1/admin/categories`, send only a JSON string field named `name`, for example `{"name":"Pain Relief"}`. The server strips surrounding whitespace and preserves case, punctuation and internal spaces. The result must be nonblank and at most 100 Unicode code points. Invalid names return 400 with a name field error. Malformed JSON and extra fields also return 400. Unsupported media types return 415. Names are unique across active and inactive categories. Case-insensitive duplicates after trimming return 409 `RESOURCE_CONFLICT`.
 
-Creation requires ADMIN and returns the generated ID, normalized name, `active: true` and initial `version: 0`. There is no Location header because no category detail URL exists. Exactly one CATEGORY_CREATED success event commits with the category, linked by the server-generated X-Request-ID. Editing remains pending.
+Creation requires ADMIN and returns the generated ID, normalized name, `active: true` and initial `version: 0`. There is no Location header because no category detail URL exists. Exactly one CATEGORY_CREATED success event commits with the category, linked by the server-generated X-Request-ID.
+
+### Edit a category
+
+Send `PATCH /api/v1/admin/categories/{id}` with an ADMIN bearer token and `Content-Type: application/json`. Use a positive decimal int64 ID and the current version from the administrative listing. Zero and numeric overflow return 400. Nondigit segments and a separate status path follow default denial. A missing category returns 404.
+
+Example request for category 1
+
+```json
+{"version":0,"name":"  Edited Care  ","active":false}
+```
+
+HTTP 200 response
+
+```json
+{"id":1,"name":"Edited Care","active":false,"version":1}
+```
+
+Supply a nonnegative int64 JSON integer for version and at least one editable field. Name follows the creation rules. Active accepts only a JSON boolean. Omit unchanged fields. Explicit nulls, unknown properties, coerced strings, fractional versions and malformed bodies return 400. Unsupported media types return 415. Missing or invalid authentication returns 401 and customers receive 403.
+
+A stale version returns 409 `VERSION_CONFLICT` even if the values match. Optimistic locking also rejects competing writes. A current no-op returns the state read with unchanged version and timestamp and no audit. It issues no versioned UPDATE, so an ordinary no-op cannot detect a later concurrent write. A case-only self-rename counts as a change. Duplicate names including inactive categories and deactivation with any active medicine (even zero stock) return 409 `RESOURCE_CONFLICT`. No medicine or stock change cascades.
+
+One successful edit increments version once. Each actual change generates CATEGORY_RENAMED, CATEGORY_ACTIVATED or CATEGORY_DEACTIVATED as applicable. A combined edit records rename first and both events share X-Request-ID. An audit failure rolls back the entire edit and any earlier event.
 
 Low stock means an active medicine with at most ten packs, including zero. Reports use orders created in [from, to), grouped by current state. Sum current DELIVERED totals only. This measures the selected order cohort, not cash receipts during the period.
 

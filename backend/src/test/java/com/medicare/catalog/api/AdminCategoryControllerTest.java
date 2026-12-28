@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 
 import com.medicare.catalog.application.AdminCategoryService;
 import com.medicare.common.api.PageResponse;
@@ -25,6 +26,46 @@ class AdminCategoryControllerTest {
     private final AdminCategoryService service = mock(AdminCategoryService.class);
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new AdminCategoryController(service))
             .setControllerAdvice(new ApiErrors(json)).addFilters(new CorrelationIdFilter()).build();
+
+    @Test
+    void editsWithStrictFieldsAndReturnsOnlyCategory() throws Exception {
+        var updated = new AdminCategoryDtos.Response(42, "Care", false, 4);
+        when(service.update(42, new AdminCategoryDtos.Update(3, "Care", false))).thenReturn(updated);
+        var response = mvc.perform(patch(PATH + "/42").contentType("application/json")
+                .content("{\"name\":\"Care\",\"active\":false,\"version\":3}")).andReturn().getResponse();
+        assertEquals(200, response.getStatus());
+        assertEquals(json.writeValueAsString(updated), response.getContentAsString());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "{", "{}", "null", "{\"version\":0}", "{\"active\":true}",
+            "{\"version\":null,\"active\":false}", "{\"version\":-1,\"name\":\"A\"}",
+            "{\"version\":1.0,\"name\":\"A\"}", "{\"version\":1.5,\"name\":\"A\"}",
+            "{\"version\":\"0\",\"name\":\"A\"}", "{\"version\":false,\"name\":\"A\"}",
+            "{\"version\":9223372036854775808,\"active\":false}",
+            "{\"version\":0,\"name\":null,\"active\":true}", "{\"version\":0,\"name\":false}",
+            "{\"version\":0,\"name\":42}", "{\"version\":0,\"name\":[]}", "{\"version\":0,\"name\":{}}",
+            "{\"version\":0,\"active\":null,\"name\":\"A\"}", "{\"version\":0,\"active\":1}",
+            "{\"version\":0,\"active\":\"false\"}", "{\"version\":0,\"active\":[]}",
+            "{\"version\":0,\"active\":{}}", "{\"version\":0,\"active\":true,\"other\":1}"})
+    void rejectsInvalidPatch(String body) throws Exception {
+        var response = mvc.perform(patch(PATH + "/42").contentType("application/json").content(body))
+                .andReturn().getResponse();
+        assertEquals(400, response.getStatus());
+        var error = json.readTree(response.getContentAsByteArray());
+        assertEquals("INVALID_INPUT", error.get("code").asString());
+        assertEquals(response.getHeader(RequestIds.HEADER), error.get("requestId").asString());
+        verifyNoInteractions(service);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0,application/json,400", "9223372036854775808,application/json,400", "1,text/plain,415"})
+    void rejectsInvalidPatchIdOrMedia(String id, String media, int expected) throws Exception {
+        var response = mvc.perform(patch(PATH + "/" + id).contentType(media)
+                .content("{\"version\":0,\"active\":true}")).andReturn().getResponse();
+        assertEquals(expected, response.getStatus());
+        verifyNoInteractions(service);
+    }
 
     @Test
     void createsWithOnlyAdministrativeFields() throws Exception {

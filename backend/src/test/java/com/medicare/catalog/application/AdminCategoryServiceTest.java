@@ -6,6 +6,10 @@ import static org.mockito.Mockito.*;
 import com.medicare.audit.application.AuditWriter;
 import com.medicare.audit.domain.AuditAction;
 import com.medicare.catalog.api.AdminCategoryDtos.Response;
+import com.medicare.catalog.api.AdminCategoryDtos.Update;
+import com.medicare.catalog.persistence.MedicineRepository;
+import com.medicare.common.error.ApiErrorCode;
+import java.util.Optional;
 import com.medicare.common.error.ApiException;
 import com.medicare.catalog.domain.Category;
 import com.medicare.catalog.persistence.CategoryRepository;
@@ -22,7 +26,84 @@ import org.springframework.data.domain.Sort;
 class AdminCategoryServiceTest {
     private final CategoryRepository categories = mock(CategoryRepository.class);
     private final AuditWriter audit = mock(AuditWriter.class);
-    private final AdminCategoryService service = new AdminCategoryService(categories, audit);
+    private final MedicineRepository medicines = mock(MedicineRepository.class);
+    private final AdminCategoryService service = new AdminCategoryService(categories, audit, medicines);
+
+    private Category existing(String name) {
+        var category = spy(new Category(name));
+        doReturn(2L).when(category).id();
+        return category;
+    }
+
+    @Test
+    void locksBeforeCheckingReferencesAndFlushesBeforeBothEvents() {
+        var category = existing("A");
+        when(categories.findByIdForUpdate(2L)).thenReturn(Optional.of(category));
+        service.update(2, new Update(category.version(), "  Care &  Aid ", false));
+        assertEquals("Care &  Aid", category.name());
+        assertFalse(category.active());
+        var order = inOrder(categories, medicines, audit);
+        order.verify(categories).findByIdForUpdate(2L);
+        order.verify(medicines).existsByCategoryIdAndActiveTrue(2L);
+        order.verify(categories).flush();
+        order.verify(audit).recordSuccess(AuditAction.CATEGORY_RENAMED, 2L);
+        order.verify(audit).recordSuccess(AuditAction.CATEGORY_DEACTIVATED, 2L);
+        verifyNoMoreInteractions(categories, medicines, audit);
+    }
+
+    @Test
+    void blocksActiveReferencesBeforeFlush() {
+        when(categories.findByIdForUpdate(2L)).thenReturn(Optional.of(new Category("Care")));
+        when(medicines.existsByCategoryIdAndActiveTrue(2L)).thenReturn(true);
+        assertEquals(ApiErrorCode.RESOURCE_CONFLICT, assertThrows(ApiException.class,
+                () -> service.update(2, new Update(0, null, false))).errorCode());
+        verify(categories, never()).flush();
+        verifyNoInteractions(audit);
+    }
+
+    @Test
+    void ordinaryUpdatesUseOptimisticReadAndSkipUnchangedFields() {
+        var category = existing("Care");
+        category.deactivate();
+        when(categories.findById(2L)).thenReturn(Optional.of(category));
+        service.update(2, new Update(0, " Care ", true));
+        assertTrue(category.active());
+        verify(categories).findById(2L);
+        verify(categories).flush();
+        verify(audit).recordSuccess(AuditAction.CATEGORY_ACTIVATED, 2L);
+        verifyNoMoreInteractions(categories, audit, medicines);
+    }
+
+    @Test
+    void staleBeforeNoOpAndNoWritesOnInvalidRequests() {
+        var category = existing("Care");
+        when(categories.findById(2L)).thenReturn(Optional.of(category));
+        assertEquals(ApiErrorCode.RESOURCE_NOT_FOUND, assertThrows(ApiException.class,
+                () -> service.update(3, new Update(0, "Care", null))).errorCode());
+        assertEquals(ApiErrorCode.VERSION_CONFLICT, assertThrows(ApiException.class,
+                () -> service.update(2, new Update(1, "Care", null))).errorCode());
+        for (String name : List.of("", "   ", "💊".repeat(101))) {
+            assertEquals(ApiErrorCode.INVALID_INPUT, assertThrows(ApiException.class,
+                    () -> service.update(2, new Update(0, name, null))).errorCode());
+        }
+        service.update(2, new Update(0, " Care ", true));
+        verify(categories, never()).flush();
+        verifyNoInteractions(medicines, audit);
+    }
+
+    @Test
+    void propagatesFlushAndAuditFailures() {
+        when(categories.findById(2L)).thenReturn(Optional.of(new Category("Care")));
+        var conflict = new org.springframework.dao.OptimisticLockingFailureException("race");
+        doThrow(conflict).doNothing().when(categories).flush();
+        assertSame(conflict, assertThrows(RuntimeException.class,
+                () -> service.update(2, new Update(0, "CARE", null))));
+        verifyNoInteractions(audit);
+        var failure = new IllegalStateException();
+        doThrow(failure).when(audit).recordSuccess(AuditAction.CATEGORY_RENAMED, 2L);
+        assertSame(failure, assertThrows(RuntimeException.class,
+                () -> service.update(2, new Update(0, "💊".repeat(100), null))));
+    }
 
     @Test
     void flushesNormalizedCategoryBeforeAuditingGeneratedId() {

@@ -1,6 +1,6 @@
 # 09 · Progress tracker
 
-**Status on 28 December 2026** — Phase 3.6.2 is complete and verified. Phase 3.6 and Phase 3 (Catalog) remain in progress. Further development requires separate approval.
+**Status on 28 December 2026** — Phase 3.6.3 is complete and verified. Phase 3.6 and Phase 3 (Catalog) remain in progress. Further development requires separate approval.
 
 | Phase | Status | Evidence or next action |
 |---|---|---|
@@ -20,12 +20,21 @@
 | 3.5.4 · Public medicine detail | Verified | Active medicine cards include a description on the detail route only. Missing and inactive medicines return the same safe 404. |
 | 3.6.1 · Admin category listing | Verified | ADMIN can page through all categories or filter by activity without writing audit events. |
 | 3.6.2 · Admin category creation | Verified | ADMIN can create an active category. The category and its success audit commit atomically. |
-| Remaining Catalog features | Pending | Administrative editing, inventory adjustments and history, Angular catalog screens and end-to-end workflows remain pending. |
+| 3.6.3 · Admin category editing and activation | Verified | ADMIN can rename and change activity through a single versioned PATCH. |
+| Remaining Catalog features | Pending | Medicine administration, inventory adjustments and history, Angular catalog screens and end-to-end workflows remain pending. |
 | 4 · Cart | Not started | C4 |
 | 5 · Files | Not started | C5 |
 | 6 · Placement and review | Not started | C6, A5 |
 | 7 · Fulfillment | Not started | C7, A6–A7 |
 | 8 · Release readiness | Not started | [Release gates](07-security-rules.md) |
+
+## Phase 3.6.3 verification · 28 December 2026
+
+Focused runs passed 58 controller, 12 service, 73 authorization, 8 update integration, 4 update concurrency, 6 creation integration, 1 listing integration and 8 OpenAPI tests. After correcting missing IDs in unit fixtures, the isolated Maven package run passed **489/489 across 36 fresh reports**, exit 0 with no failures, errors or skips. SHA-256 checks verified copied sources and POM. Disposable loopback MySQL 8.0.44 passed FK checks, Flyway V1–V4 and Hibernate validation of five entities.
+
+Competing transactions reached the UPDATE boundary before either write. Same-version and duplicate-name races each committed one winner. Deactivation loads the category under a write lock first, checks the expected version and reads active references without locking medicine rows. Transaction-local READ_COMMITTED observed a medicine committed after an earlier read. A NOWAIT conflict proved the category lock was held during the reference check. Test-only medicine writers exercised both orderings. Production medicine writers must still adopt this protocol. Failure of either audit insert rolled back the edit and any earlier event.
+
+The isolated executable returned the documented PATCH results and Chrome rendered the Swagger operation. A blocked edit preserved positive stock and an existing movement. Temporary servers and build directory were removed. The development listener and both original JAR hashes were unchanged. The verified executable is `backend/target/medicare-3.6.3-verified.jar`. Manual development testing remains pending approval.
 
 ## Phase 3.6.2 verification · 28 December 2026
 
@@ -148,5 +157,6 @@ The remaining work in each entry reflects the status on that date. See the miles
 | 2026-12-27 | Phase 3.5.4 | Public medicine detail verified with isolated HTTP, Swagger and full regression. | Await separate approval for further work. |
 | 2026-12-28 | Phase 3.6.1 | Admin category listing verified with isolated HTTP, Swagger and full regression. | Await separate approval for further work. |
 | 2026-12-28 | Phase 3.6.2 | Admin category creation verified with audit, rollback, concurrency, HTTP, Swagger and full regression. | Await separate approval for further work. |
+| 2026-12-28 | Phase 3.6.3 | Category PATCH verified with concurrent transactions, rollback, isolated HTTP and Swagger. | Await separate approval. |
 
 For each subsequent change record date, phase, affected features, checks and results, open issues and next action. Mark Verified only with evidence against the [phase exit criteria](08-development-phases.md).

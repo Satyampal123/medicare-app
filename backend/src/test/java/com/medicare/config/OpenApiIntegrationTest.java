@@ -59,13 +59,14 @@ class OpenApiIntegrationTest {
         var paths = spec.get("paths");
         assertEquals(Set.of("/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/me",
                 "/api/v1/admin/me", "/api/v1/auth/logout", "/api/v1/categories", "/api/v1/medicines",
-                "/api/v1/medicines/{id}", "/api/v1/admin/categories"),
+                "/api/v1/medicines/{id}", "/api/v1/admin/categories", "/api/v1/admin/categories/{id}"),
                 paths.propertyNames());
         assertTrue(spec.path("security").isEmpty());
         for (String path : paths.propertyNames()) {
             String method = path.matches(".*/(register|login|logout)") ? "post" : "get";
+            if (path.equals("/api/v1/admin/categories/{id}")) method = "patch";
             var operation = paths.get(path).get(method);
-            if (path.equals("/api/v1/admin/categories")) {
+            if (path.startsWith("/api/v1/admin/categories")) {
                 assertTrue(operation.at("/security/0/bearerAuth").isArray(), path);
             } else if (path.endsWith("/me") || path.endsWith("/logout")) {
                 assertTrue(operation.at("/security/0/bearerAuth").isArray(), path);
@@ -187,6 +188,37 @@ class OpenApiIntegrationTest {
         for (String status : Set.of("400", "401", "403", "409", "415", "500")) {
             assertEquals("#/components/schemas/Problem",
                     post.at("/responses/" + status + "/content/application~1json/schema/$ref").asString());
+        }
+    }
+
+    @Test
+    void documentsStrictCategoryPatch() throws Exception {
+        var spec = json.readTree(get("/v3/api-docs", 200));
+        var route = spec.get("paths").get("/api/v1/admin/categories/{id}");
+        assertEquals(Set.of("patch"), route.propertyNames());
+        var patch = route.get("patch");
+        assertTrue(patch.at("/security/0/bearerAuth").isArray());
+        var id = patch.at("/parameters/0");
+        assertEquals("id", id.get("name").asString());
+        assertTrue(id.get("required").asBoolean());
+        assertEquals("int64", id.at("/schema/format").asString());
+        assertEquals(1, id.at("/schema/minimum").asInt());
+        assertTrue(patch.at("/requestBody/required").asBoolean());
+        var schema = spec.at(patch.at("/requestBody/content/application~1json/schema/$ref").asString().substring(1));
+        assertEquals(Set.of("name", "active", "version"), schema.get("properties").propertyNames());
+        assertEquals(1, schema.get("required").size());
+        assertEquals("version", schema.at("/required/0").asString());
+        assertEquals("int64", schema.at("/properties/version/format").asString());
+        assertEquals(0, schema.at("/properties/version/minimum").asInt());
+        assertEquals("boolean", schema.at("/properties/active/type").asString());
+        assertEquals("string", schema.at("/properties/name/type").asString());
+        assertFalse(schema.get("additionalProperties").asBoolean());
+        assertTrue(patch.get("description").asString().contains("at least one"));
+        assertEquals("#/components/schemas/AdminCategory",
+                patch.at("/responses/200/content").iterator().next().at("/schema/$ref").asString());
+        for (String status : Set.of("400", "401", "403", "404", "409", "415", "500")) {
+            assertEquals("#/components/schemas/Problem",
+                    patch.at("/responses/" + status + "/content/application~1json/schema/$ref").asString());
         }
     }
 

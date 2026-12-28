@@ -128,7 +128,6 @@ class CatalogAuthorizationTest {
 
     @ParameterizedTest
     @CsvSource({
-        "PATCH, admin/categories/123",
         "GET, admin/medicines", "POST, admin/medicines", "PATCH, admin/medicines/123",
         "POST, admin/medicines/123/adjustments", "GET, admin/medicines/123/movements"
     })
@@ -140,6 +139,26 @@ class CatalogAuthorizationTest {
         if (method.equals("POST") || method.equals("PATCH")) {
             checkWithBody(method, path, 204);
         }
+    }
+
+    @Test
+    void adminPatchRequiresCurrentAdminAndUsesPersistedVersion() throws Exception {
+        var category = categories.saveAndFlush(new Category("Before " + UUID.randomUUID()));
+        String path = "admin/categories/" + category.id();
+        String name = "After " + UUID.randomUUID();
+        String body = json.writeValueAsString(Map.of("name", name, "version", category.version()));
+        check("PATCH", path, null, 401, body);
+        check("PATCH", path, "invalid", 401, body);
+        check("PATCH", path, customer, 403, body);
+        check("PATCH", path, customer, 403, "{\"role\":\"ADMIN\"}");
+        var response = http.send(request(path).header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + admin).method("PATCH", HttpRequest.BodyPublishers.ofString(body))
+                .build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        assertTrue(response.headers().allValues("X-Catalog-Probe").isEmpty());
+        var updated = json.readTree(response.body());
+        assertEquals(name, updated.get("name").asString());
+        assertEquals(category.version() + 1, updated.get("version").asLong());
     }
 
     @Test
@@ -177,6 +196,8 @@ class CatalogAuthorizationTest {
     @CsvSource({
         "GET, medicines/abc", "GET, medicines/-1", "GET, medicines/1.5",
         "DELETE, admin/categories",
+        "DELETE, admin/categories/123", "PATCH, admin/categories/123/status",
+        "PATCH, admin/categories/-1", "PATCH, admin/categories/1.5",
         "GET, medicines/123/extra", "GET, medicines/123/anything",
         "GET, medicines/", "GET, medicines/123/", "POST, medicines", "PUT, medicines/123",
         "DELETE, categories", "GET, admin/unlisted", "PATCH, admin/categories/abc",

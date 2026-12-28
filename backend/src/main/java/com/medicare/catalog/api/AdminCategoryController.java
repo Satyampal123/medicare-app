@@ -2,6 +2,7 @@ package com.medicare.catalog.api;
 
 import com.medicare.catalog.api.AdminCategoryDtos.Create;
 import com.medicare.catalog.api.AdminCategoryDtos.Response;
+import com.medicare.catalog.api.AdminCategoryDtos.Update;
 import com.medicare.catalog.application.AdminCategoryService;
 import com.medicare.common.api.PageResponse;
 import com.medicare.common.api.Pagination;
@@ -20,6 +21,8 @@ import jakarta.validation.Valid;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -33,6 +36,33 @@ public class AdminCategoryController {
 
     public AdminCategoryController(AdminCategoryService categories) {
         this.categories = categories;
+    }
+
+    @Operation(summary = "Edit a category", description = "ADMIN only. Supply version and at least one of name or active. "
+            + "Active medicines block deactivation. Unchanged values preserve the version.",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Current category", useReturnTypeSchema = true),
+        @ApiResponse(responseCode = "400", description = "Invalid input",
+                content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrors.Problem.class))),
+        @ApiResponse(responseCode = "401", description = "Missing or invalid credentials",
+                content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrors.Problem.class))),
+        @ApiResponse(responseCode = "403", description = "ADMIN role required",
+                content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrors.Problem.class))),
+        @ApiResponse(responseCode = "404", description = "Category not found",
+                content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrors.Problem.class))),
+        @ApiResponse(responseCode = "409", description = "Stale version, duplicate name or active medicine references",
+                content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrors.Problem.class))),
+        @ApiResponse(responseCode = "415", description = "Expected JSON",
+                content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrors.Problem.class))),
+        @ApiResponse(responseCode = "500", description = "Unexpected server error",
+                content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrors.Problem.class)))
+    })
+    @PatchMapping(value = "/api/v1/admin/categories/{id:[0-9]+}", consumes = "application/json")
+    public Response update(@Parameter(required = true, schema = @Schema(type = "integer", format = "int64", minimum = "1"))
+                           @PathVariable long id, @RequestBody Update request) {
+        if (id <= 0) throw new ApiException(ApiErrorCode.INVALID_INPUT, Map.of("id", "Invalid value"));
+        return categories.update(id, request);
     }
 
     @Operation(summary = "Create a category", description = "ADMIN only. Creates an active category with a unique name.",

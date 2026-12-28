@@ -8,8 +8,9 @@
 |---|---|
 | Completed and verified | Foundation, identity, pre-flight and migrations through V4. Phase 3.3 added the category, medicine, inventory movement and audit event entities and repositories. |
 | Verified backend infrastructure | Shared API errors, request correlation, catalog authorization rules and audit infrastructure through Phase 3.4.6.5. The audit writer and a category change committed or rolled back together in integration tests. |
-| Implemented components awaiting business integration | Category creation uses the audit writer. Integration of locking, audit and movement recording for editing and stock adjustments remains pending. |
-| Pending Catalog features | C2–C3 Angular storefront and detail screens. A2–A3 catalog editing, stock adjustments and movement history. Remaining workflows and end-to-end verification require separate approval. |
+| Implemented components awaiting business integration | Category creation and updates use the audit writer. Future medicine creation, activation and reassignment must coordinate on the target category lock and recheck activity, acquiring any medicine locks first. |
+| Pending Catalog features | C2–C3 Angular storefront and detail screens. A2–A3 medicine administration, administrative UI, stock adjustments and movement history. Remaining workflows and end-to-end verification require separate approval. |
+| Phase 3.6.3 · Admin category editing and activation | Verified unified PATCH with expected version, active medicine protection and atomic audit. Phase 3.6 remains in progress. |
 | Phase 3.6.2 · Admin category creation | Verified ADMIN-only POST /api/v1/admin/categories, name validation, duplicate conflicts, concurrent requests and atomic audit recording. |
 | Phase 3.6.1 · Admin category listing | Verified ADMIN-only GET /api/v1/admin/categories with optional activity filtering and stable pagination. Phase 3.6 remains in progress. |
 | Phase 3.5.4 · Public medicine detail | Verified read-only GET /api/v1/medicines/{id}, including availability, prescription flag, description, numeric validation and identical 404 handling for inactive and missing medicines. |
