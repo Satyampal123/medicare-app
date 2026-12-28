@@ -96,15 +96,44 @@ class OpenApiIntegrationTest {
         assertEquals(Set.of("id", "categoryId", "sku", "name", "manufacturer", "pack", "imageUrl",
                 "price", "inStock", "requiresPrescription"), schemas.get("MedicineSummary").get("properties").propertyNames());
         for (String route : Set.of("categories", "medicines")) {
-            JsonNode operation = spec.get("paths").get("/api/v1/" + route).get("get");
+
+            JsonNode operation = spec.get("paths")
+                    .get("/api/v1/" + route)
+                    .get("get");
+
             var params = operation.get("parameters");
-            assertEquals(2, params.size());
-            for (var param : params) assertTrue(Set.of("page", "size").contains(param.get("name").asString()));
+
+            Set<String> expectedParams = route.equals("categories")
+                    ? Set.of("page", "size")
+                    : Set.of("page", "size", "q", "categoryId");
+
+            assertEquals(expectedParams.size(), params.size());
+
+            Set<String> actualParams = new java.util.HashSet<>();
+
+            for (var param : params) {
+                actualParams.add(param.get("name").asString());
+            }
+
+            assertEquals(expectedParams, actualParams);
+
             var response = operation.at("/responses/200/content");
-            var page = response.iterator().next().at("/schema/$ref").asString();
-            String item = route.equals("categories") ? "CategorySummary" : "MedicineSummary";
-            assertEquals("#/components/schemas/" + item,
-                    spec.at(page.substring(1)).at("/properties/items/items/$ref").asString());
+
+            var page = response.iterator()
+                    .next()
+                    .at("/schema/$ref")
+                    .asString();
+
+            String item = route.equals("categories")
+                    ? "CategorySummary"
+                    : "MedicineSummary";
+
+            assertEquals(
+                    "#/components/schemas/" + item,
+                    spec.at(page.substring(1))
+                            .at("/properties/items/items/$ref")
+                            .asString()
+            );
         }
     }
 

@@ -16,6 +16,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.junit.jupiter.api.Test;
 
 class MedicineQueryServiceTest {
     @ParameterizedTest
@@ -42,5 +43,52 @@ class MedicineQueryServiceTest {
         assertEquals(new PageResponse<>(List.of(item), 1, 2, 3, 2),
                 new MedicineQueryService(repository).list(1, 2));
         verify(medicine, never()).imageKey();
+    }
+    @Test
+    void acceptsSearchAndCategoryFilters() {
+
+        var repository = mock(MedicineRepository.class);
+
+        var request = PageRequest.of(
+                0,
+                20,
+                Sort.by("name", "id")
+        );
+
+        when(repository.findAll(
+                org.mockito.ArgumentMatchers.<Specification<Medicine>>notNull(),
+                eq(request)
+        )).thenReturn(
+                new PageImpl<>(
+                        List.of(),
+                        request,
+                        0
+                )
+        );
+
+        var service = new MedicineQueryService(repository);
+
+        var response = service.list(
+                0,
+                20,
+                "dolo",
+                2L
+        );
+
+        assertEquals(
+                new PageResponse<>(
+                        List.of(),
+                        0,
+                        20,
+                        0,
+                        0
+                ),
+                response
+        );
+
+        verify(repository).findAll(
+                org.mockito.ArgumentMatchers.<Specification<Medicine>>notNull(),
+                eq(request)
+        );
     }
 }

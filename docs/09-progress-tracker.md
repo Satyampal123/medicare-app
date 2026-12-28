@@ -118,3 +118,5 @@ The remaining work in each entry reflects the status on that date. See the miles
 | 2026-12-25 | Phase 3.5.2 | Public medicine listing and shared pagination verified. | Await separate approval for Phase 3.5.3. |
 
 For each subsequent change record date, phase, affected features, checks and results, open issues and next action. Mark Verified only with evidence against the [phase exit criteria](08-development-phases.md).
+
+| 2026-12-28 | Phase 3.5.3 - Medicine Search and Category Filtering | Maven verify reported BUILD SUCCESS. Implemented case-insensitive name/manufacturer search, category filtering, combined filters, pagination preservation and SQL wildcard escaping. Controller, service, integration and OpenAPI tests updated. | Swagger blank-search manual behavior remains unresolved. Phase pending final review and approval. |

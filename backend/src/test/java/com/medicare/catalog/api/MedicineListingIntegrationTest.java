@@ -13,8 +13,6 @@ import java.net.URI;
 import java.net.http.*;
 import java.util.*;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.*;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -86,16 +84,191 @@ class MedicineListingIntegrationTest {
         assertEquals(movements, db.queryForObject("select count(*) from inventory_movements", Long.class));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"?q=paracetamol", "?categoryId=1", "?q=paracetamol&categoryId=1"})
-    void rejectsDeferredParameters(String query) throws Exception {
-        var response = get(query);
-        assertEquals(400, response.statusCode());
-        var fields = new TreeMap<String, String>();
-        if (query.contains("q=")) fields.put("q", "Unsupported parameter");
-        if (query.contains("categoryId=")) fields.put("categoryId", "Unsupported parameter");
-        assertEquals(Map.of("code", "INVALID_INPUT", "message", "Check your input and try again.",
-                "fieldErrors", fields, "requestId", response.headers().firstValue("X-Request-ID").orElseThrow()),
-                json.readValue(response.body(), Map.class));
+    @Test
+    void supportsMedicineSearchAndCategoryFiltering() throws Exception {
+
+        String unique = UUID.randomUUID().toString().substring(0, 8);
+
+        var category = categories.saveAndFlush(
+                new Category("Search-" + unique)
+        );
+
+        var medicine = medicines.saveAndFlush(
+                new Medicine(
+                        category,
+                        "SEARCH-" + unique,
+                        "Dolo-" + unique,
+                        "Synthetic",
+                        "Box",
+                        "Test description",
+                        "internal-image-key",
+                        new BigDecimal("12.30"),
+                        false
+                )
+        );
+
+        var searchResponse = get("?q=" + unique);
+
+        assertEquals(200, searchResponse.statusCode());
+
+        var searchJson = json.readTree(searchResponse.body());
+
+        assertEquals(1, searchJson.get("totalElements").asInt());
+
+        assertEquals(
+                medicine.id(),
+                searchJson.get("items").get(0).get("id").asLong()
+        );
+
+        var categoryResponse = get(
+                "?categoryId=" + category.id()
+        );
+
+        assertEquals(200, categoryResponse.statusCode());
+
+        var categoryJson = json.readTree(categoryResponse.body());
+
+        assertTrue(categoryJson.get("totalElements").asInt() >= 1);
+
+        var combinedResponse = get(
+                "?q=" + unique + "&categoryId=" + category.id()
+        );
+
+        assertEquals(200, combinedResponse.statusCode());
+
+        var combinedJson = json.readTree(combinedResponse.body());
+
+        assertEquals(1, combinedJson.get("totalElements").asInt());
+
+        assertEquals(
+                medicine.id(),
+                combinedJson.get("items").get(0).get("id").asLong()
+        );
+    }
+    @Test
+    void treatsUnderscoreAsLiteralCharacter() throws Exception {
+
+        String unique = UUID.randomUUID().toString().substring(0, 8);
+
+        var category = categories.saveAndFlush(
+                new Category("Wildcard-" + unique)
+        );
+
+        var matching = medicines.saveAndFlush(
+                fixture(category, "Test_" + unique, false)
+        );
+
+        medicines.saveAndFlush(
+                fixture(category, "TestX" + unique, false)
+        );
+
+        var response = get("?q=Test_" + unique);
+
+        assertEquals(200, response.statusCode());
+
+        var body = json.readTree(response.body());
+
+        assertEquals(1, body.get("totalElements").asInt());
+
+        assertEquals(
+                matching.id(),
+                body.get("items").get(0).get("id").asLong()
+        );
+    }
+    @Test
+    void treatsPercentAsLiteralCharacter() throws Exception {
+
+        String unique = UUID.randomUUID().toString().substring(0, 8);
+
+        var category = categories.saveAndFlush(
+                new Category("Percent-" + unique)
+        );
+
+        var matching = medicines.saveAndFlush(
+                fixture(category, "Test%" + unique, false)
+        );
+
+        medicines.saveAndFlush(
+                fixture(category, "TestX" + unique, false)
+        );
+
+        var response = get("?q=Test%25" + unique);
+
+        assertEquals(200, response.statusCode());
+
+        var body = json.readTree(response.body());
+
+        assertEquals(1, body.get("totalElements").asInt());
+
+        assertEquals(
+                matching.id(),
+                body.get("items").get(0).get("id").asLong()
+        );
+    }
+    @Test
+    void searchesManufacturerCaseInsensitively() throws Exception {
+
+        String unique = UUID.randomUUID().toString().substring(0, 8);
+
+        var category = categories.saveAndFlush(
+                new Category("Manufacturer-" + unique)
+        );
+
+        var medicine = medicines.saveAndFlush(
+                new Medicine(
+                        category,
+                        "MFG-" + unique,
+                        "Sample Medicine",
+                        "CIPLA-" + unique,
+                        "Box",
+                        "Synthetic description",
+                        "internal-image-key",
+                        new BigDecimal("12.30"),
+                        false
+                )
+        );
+
+        var response = get("?q=cipla-" + unique);
+
+        assertEquals(200, response.statusCode());
+
+        var body = json.readTree(response.body());
+
+        assertEquals(1, body.get("totalElements").asInt());
+
+        assertEquals(
+                medicine.id(),
+                body.get("items").get(0).get("id").asLong()
+        );
+    }
+    @Test
+    void treatsBackslashAsLiteralCharacter() throws Exception {
+
+        String unique = UUID.randomUUID().toString().substring(0, 8);
+
+        var category = categories.saveAndFlush(
+                new Category("Backslash-" + unique)
+        );
+
+        var matching = medicines.saveAndFlush(
+                fixture(category, "Test\\" + unique, false)
+        );
+
+        medicines.saveAndFlush(
+                fixture(category, "TestX" + unique, false)
+        );
+
+        var response = get("?q=Test%5C" + unique);
+
+        assertEquals(200, response.statusCode());
+
+        var body = json.readTree(response.body());
+
+        assertEquals(1, body.get("totalElements").asInt());
+
+        assertEquals(
+                matching.id(),
+                body.get("items").get(0).get("id").asLong()
+        );
     }
 }
