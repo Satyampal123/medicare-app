@@ -146,7 +146,7 @@ class OpenApiIntegrationTest {
     void documentsAdminCategoryListing() throws Exception {
         var spec = json.readTree(get("/v3/api-docs", 200));
         var route = spec.get("paths").get("/api/v1/admin/categories");
-        assertEquals(Set.of("get"), route.propertyNames());
+        assertEquals(Set.of("get", "post"), route.propertyNames());
         var operation = route.get("get");
         assertFalse(operation.get("summary").asString().isBlank());
         assertFalse(operation.get("description").asString().isBlank());
@@ -168,6 +168,26 @@ class OpenApiIntegrationTest {
                 spec.at(page.substring(1)).at("/properties/items/items/$ref").asString());
         assertEquals(Set.of("id", "name", "active", "version"),
                 spec.at("/components/schemas/AdminCategory/properties").propertyNames());
+    }
+
+    @Test
+    void documentsCategoryCreationWithBearerAndNameOnly() throws Exception {
+        var spec = json.readTree(get("/v3/api-docs", 200));
+        var post = spec.get("paths").get("/api/v1/admin/categories").get("post");
+        assertTrue(post.at("/security/0/bearerAuth").isArray());
+        assertTrue(post.at("/requestBody/required").asBoolean());
+        String ref = post.at("/requestBody/content/application~1json/schema/$ref").asString();
+        var request = spec.at(ref.substring(1));
+        assertEquals(Set.of("name"), request.get("properties").propertyNames());
+        assertEquals("string", request.at("/properties/name/type").asString());
+        assertEquals("name", request.at("/required/0").asString());
+        assertEquals("#/components/schemas/AdminCategory",
+                post.at("/responses/201/content").iterator().next().at("/schema/$ref").asString());
+        assertTrue(post.at("/responses/201/headers/X-Request-ID").isObject());
+        for (String status : Set.of("400", "401", "403", "409", "415", "500")) {
+            assertEquals("#/components/schemas/Problem",
+                    post.at("/responses/" + status + "/content/application~1json/schema/$ref").asString());
+        }
     }
 
     @Test

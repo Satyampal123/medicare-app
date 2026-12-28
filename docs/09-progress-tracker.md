@@ -1,6 +1,6 @@
 # 09 · Progress tracker
 
-**Status on 28 December 2026** — Phase 3.6.1 is complete and verified. Phase 3.6 and Phase 3 (Catalog) remain in progress. Further development requires separate approval.
+**Status on 28 December 2026** — Phase 3.6.2 is complete and verified. Phase 3.6 and Phase 3 (Catalog) remain in progress. Further development requires separate approval.
 
 | Phase | Status | Evidence or next action |
 |---|---|---|
@@ -19,12 +19,19 @@
 | 3.5.3 · Medicine search and category filtering | Verified | Optional q and categoryId now work individually and together on the existing medicine listing. |
 | 3.5.4 · Public medicine detail | Verified | Active medicine cards include a description on the detail route only. Missing and inactive medicines return the same safe 404. |
 | 3.6.1 · Admin category listing | Verified | ADMIN can page through all categories or filter by activity without writing audit events. |
+| 3.6.2 · Admin category creation | Verified | ADMIN can create an active category. The category and its success audit commit atomically. |
 | Remaining Catalog features | Pending | Administrative editing, inventory adjustments and history, Angular catalog screens and end-to-end workflows remain pending. |
 | 4 · Cart | Not started | C4 |
 | 5 · Files | Not started | C5 |
 | 6 · Placement and review | Not started | C6, A5 |
 | 7 · Fulfillment | Not started | C7, A6–A7 |
 | 8 · Release readiness | Not started | [Release gates](07-security-rules.md) |
+
+## Phase 3.6.2 verification · 28 December 2026
+
+Focused runs passed 7 service, 30 controller, 69 authorization, 6 creation integration, 1 concurrency, 1 listing integration and 7 OpenAPI tests. The first Maven run passed all tests but failed during packaging. A separate build with SHA-256 verified source and POM copies passed Maven package with **439/439 across 34 fresh Surefire reports**, exit 0 and zero failures, errors or skips. Disposable MySQL 8.0.44 ran Flyway V1–V4 and Hibernate validation.
+
+Concurrent HTTP requests produced one 201 and one 409 with one category and one success event. An invalid audit actor forced rollback. Packaged HTTP checks verified 401, 403, 201, 409 and 400, one correlated audit and no Location header. Chrome rendered the Swagger creation operation. Disposable environments were removed.
 
 ## Phase 3.6.1 verification · 28 December 2026
 
@@ -140,5 +147,6 @@ The remaining work in each entry reflects the status on that date. See the miles
 | 2026-12-27 | Phase 3.5.3 | Medicine search, category filtering and Swagger verification passed. | Await separate approval for further work. |
 | 2026-12-27 | Phase 3.5.4 | Public medicine detail verified with isolated HTTP, Swagger and full regression. | Await separate approval for further work. |
 | 2026-12-28 | Phase 3.6.1 | Admin category listing verified with isolated HTTP, Swagger and full regression. | Await separate approval for further work. |
+| 2026-12-28 | Phase 3.6.2 | Admin category creation verified with audit, rollback, concurrency, HTTP, Swagger and full regression. | Await separate approval for further work. |
 
 For each subsequent change record date, phase, affected features, checks and results, open issues and next action. Mark Verified only with evidence against the [phase exit criteria](08-development-phases.md).

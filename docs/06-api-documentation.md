@@ -58,7 +58,7 @@ All paths below include /admin. Require ADMIN for every operation. Admin resourc
 | Method and path | Input | Result |
 |---|---|---|
 | GET /admin/categories | active, page, size | Verified in 3.6.1. Each item contains only id, name, active and version. |
-| POST /admin/categories | name | Active category, 201 |
+| POST /admin/categories | name | Verified in 3.6.2. Returns 201 with id, name, active and version. |
 | PATCH /admin/categories/{id} | name, active | Updated category |
 | GET /admin/medicines | q, categoryId, active, lowStock, page, size | Full records including stock and activity |
 | POST /admin/medicines | sku, categoryId, name, manufacturer, pack, description, price, requiresPrescription, optional imageKey | Active medicine with zero stock, 201 |
@@ -77,7 +77,11 @@ All paths below include /admin. Require ADMIN for every operation. Admin resourc
 | GET /admin/dashboard | None | pendingReview, confirmed, packed, shipped and lowStock counts |
 | GET /admin/reports/orders | Required from and to UTC timestamps | countsByStatus, deliveredValue, currency |
 
-For `GET /api/v1/admin/categories`, omit `active` for both states or send lowercase `true` or `false`. Sort by name then ID ascending. The standard page defaults and limits apply. Blank or invalid filters and invalid pagination return 400 `INVALID_INPUT` with a field error. Missing or invalid authentication returns 401. Authenticated customers receive 403. Listing writes no audit event. Category creation and editing remain pending.
+For `GET /api/v1/admin/categories`, omit `active` for both states or send lowercase `true` or `false`. Sort by name then ID ascending. The standard page defaults and limits apply. Blank or invalid filters and invalid pagination return 400 `INVALID_INPUT` with a field error. Missing or invalid authentication returns 401. Authenticated customers receive 403. Listing writes no audit event.
+
+For `POST /api/v1/admin/categories`, send only a JSON string field named `name`, for example `{"name":"Pain Relief"}`. The server strips surrounding whitespace and preserves case, punctuation and internal spaces. The result must be nonblank and at most 100 Unicode code points. Invalid names return 400 with a name field error. Malformed JSON and extra fields also return 400. Unsupported media types return 415. Names are unique across active and inactive categories. Case-insensitive duplicates after trimming return 409 `RESOURCE_CONFLICT`.
+
+Creation requires ADMIN and returns the generated ID, normalized name, `active: true` and initial `version: 0`. There is no Location header because no category detail URL exists. Exactly one CATEGORY_CREATED success event commits with the category, linked by the server-generated X-Request-ID. Editing remains pending.
 
 Low stock means an active medicine with at most ten packs, including zero. Reports use orders created in [from, to), grouped by current state. Sum current DELIVERED totals only. This measures the selected order cohort, not cash receipts during the period.
 

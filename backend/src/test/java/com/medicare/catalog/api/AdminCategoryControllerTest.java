@@ -3,6 +3,7 @@ package com.medicare.catalog.api;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.medicare.catalog.application.AdminCategoryService;
 import com.medicare.common.api.PageResponse;
@@ -13,6 +14,7 @@ import java.util.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tools.jackson.databind.ObjectMapper;
@@ -23,6 +25,39 @@ class AdminCategoryControllerTest {
     private final AdminCategoryService service = mock(AdminCategoryService.class);
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new AdminCategoryController(service))
             .setControllerAdvice(new ApiErrors(json)).addFilters(new CorrelationIdFilter()).build();
+
+    @Test
+    void createsWithOnlyAdministrativeFields() throws Exception {
+        when(service.create("Care")).thenReturn(new AdminCategoryDtos.Response(31, "Care", true, 0));
+        var response = mvc.perform(post(PATH).contentType("application/json").content("{\"name\":\"Care\"}"))
+                .andReturn().getResponse();
+        assertEquals(201, response.getStatus());
+        assertNull(response.getHeader("Location"));
+        assertEquals(Map.of("id", 31, "name", "Care", "active", true, "version", 0),
+                json.readValue(response.getContentAsByteArray(), Map.class));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"name\":null}", "{\"name\":\"\"}", "{\"name\":\"   \"}",
+            "{\"name\":123}", "{\"name\":true}", "{\"name\":[]}", "{\"name\":{}}"})
+    void requiresNonblankJsonString(String body) throws Exception {
+        var response = mvc.perform(post(PATH).contentType("application/json").content(body))
+                .andReturn().getResponse();
+        assertEquals(400, response.getStatus());
+        var error = json.readTree(response.getContentAsByteArray());
+        assertEquals("INVALID_INPUT", error.get("code").asString());
+        assertEquals("Invalid value", error.at("/fieldErrors/name").asString());
+        assertEquals(response.getHeader(RequestIds.HEADER), error.get("requestId").asString());
+        verifyNoInteractions(service);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"application/json,'',400", "application/json,{,400", "text/plain,invalid,415"})
+    void rejectsUnreadableRequests(String type, String body, int status) throws Exception {
+        var response = mvc.perform(post(PATH).contentType(type).content(body)).andReturn().getResponse();
+        assertEquals(status, response.getStatus());
+        verifyNoInteractions(service);
+    }
 
     @Test
     void defaultsToFirstPageAndIgnoresClientRequestId() throws Exception {

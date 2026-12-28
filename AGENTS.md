@@ -4,7 +4,7 @@ Read this file first for every task. Check the [tracker](docs/09-progress-tracke
 
 ## Current boundary
 
-As of 28 December 2026, Phase 3.6.1 verified the ADMIN-only category listing. Keep this read-only query separate from the public listing. Phase 3.6 and Phase 3 (Catalog) remain in progress. See the [tracker](docs/09-progress-tracker.md) for regression evidence and remaining work.
+As of 28 December 2026, Phases 3.6.1 and 3.6.2 verified ADMIN-only category listing and creation. Keep listings read-only. Category creation and its CATEGORY_CREATED audit event must commit or roll back together. Phase 3.6 and Phase 3 (Catalog) remain in progress. See the [tracker](docs/09-progress-tracker.md) for regression evidence and remaining work.
 
 Phases 3.5.1–3.5.4 verified public category and medicine listings, combined `q` and `categoryId` filters and active medicine details. Preserve shared pagination and ascending name and ID ordering. Keep image keys private and return a null image URL. Wait for separate explicit approval before starting any later work. Roadmap entries and reserved API routes do not authorize implementation.
 

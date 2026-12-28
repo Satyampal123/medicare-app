@@ -128,7 +128,7 @@ class CatalogAuthorizationTest {
 
     @ParameterizedTest
     @CsvSource({
-        "POST, admin/categories", "PATCH, admin/categories/123",
+        "PATCH, admin/categories/123",
         "GET, admin/medicines", "POST, admin/medicines", "PATCH, admin/medicines/123",
         "POST, admin/medicines/123/adjustments", "GET, admin/medicines/123/movements"
     })
@@ -140,6 +140,27 @@ class CatalogAuthorizationTest {
         if (method.equals("POST") || method.equals("PATCH")) {
             checkWithBody(method, path, 204);
         }
+    }
+
+    @Test
+    void adminCategoryCreationRequiresAdminAndUsesProductionController() throws Exception {
+        String path = "admin/categories";
+        String name = "Authorization create " + UUID.randomUUID();
+        String body = json.writeValueAsString(Map.of("name", name));
+        long before = db.queryForObject("select count(*) from audit_events", Long.class);
+        check("POST", path, null, 401, body);
+        check("POST", path, "invalid", 401, body);
+        check("POST", path, customer, 403, body);
+        check("POST", path, customer, 403, "{\"role\":\"ADMIN\"}");
+        assertFalse(categories.existsByNameIgnoreCase(name));
+        assertEquals(before, db.queryForObject("select count(*) from audit_events", Long.class));
+        var response = http.send(request(path).header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + admin).POST(HttpRequest.BodyPublishers.ofString(body)).build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(201, response.statusCode());
+        assertTrue(response.headers().allValues("X-Catalog-Probe").isEmpty());
+        assertEquals(4, UUID.fromString(response.headers().firstValue("X-Request-ID").orElseThrow()).version());
+        assertEquals(name, json.readTree(response.body()).get("name").asString());
     }
 
     @Test

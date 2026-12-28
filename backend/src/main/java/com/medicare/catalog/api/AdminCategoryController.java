@@ -1,5 +1,6 @@
 package com.medicare.catalog.api;
 
+import com.medicare.catalog.api.AdminCategoryDtos.Create;
 import com.medicare.catalog.api.AdminCategoryDtos.Response;
 import com.medicare.catalog.application.AdminCategoryService;
 import com.medicare.common.api.PageResponse;
@@ -15,9 +16,14 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.medicare.common.error.ApiErrorCode;
 import com.medicare.common.error.ApiException;
+import jakarta.validation.Valid;
 import java.util.Map;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "Administration")
@@ -27,6 +33,29 @@ public class AdminCategoryController {
 
     public AdminCategoryController(AdminCategoryService categories) {
         this.categories = categories;
+    }
+
+    @Operation(summary = "Create a category", description = "ADMIN only. Creates an active category with a unique name.",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "Category created", useReturnTypeSchema = true),
+        @ApiResponse(responseCode = "400", description = "Invalid input",
+                content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrors.Problem.class))),
+        @ApiResponse(responseCode = "401", description = "Missing or invalid credentials",
+                content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrors.Problem.class))),
+        @ApiResponse(responseCode = "403", description = "ADMIN role required",
+                content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrors.Problem.class))),
+        @ApiResponse(responseCode = "409", description = "Category name already in use",
+                content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrors.Problem.class))),
+        @ApiResponse(responseCode = "415", description = "Expected JSON",
+                content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrors.Problem.class))),
+        @ApiResponse(responseCode = "500", description = "Unexpected server error",
+                content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrors.Problem.class)))
+    })
+    @PostMapping(value = "/api/v1/admin/categories", consumes = "application/json")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Response create(@Valid @RequestBody Create request) {
+        return categories.create(request.name());
     }
 
     @Operation(summary = "List categories for administrators",
