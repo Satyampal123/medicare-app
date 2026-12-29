@@ -60,14 +60,14 @@ class OpenApiIntegrationTest {
         assertEquals(Set.of("/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/me",
                 "/api/v1/admin/me", "/api/v1/auth/logout", "/api/v1/categories", "/api/v1/medicines",
                 "/api/v1/medicines/{id}", "/api/v1/admin/categories", "/api/v1/admin/categories/{id}",
-                "/api/v1/admin/medicines"),
+                "/api/v1/admin/medicines", "/api/v1/admin/medicines/{id}"),
                 paths.propertyNames());
         assertTrue(spec.path("security").isEmpty());
         for (String path : paths.propertyNames()) {
             String method = path.matches(".*/(register|login|logout)") ? "post" : "get";
-            if (path.equals("/api/v1/admin/categories/{id}")) method = "patch";
+            if (path.startsWith("/api/v1/admin/") && path.endsWith("/{id}")) method = "patch";
             var operation = paths.get(path).get(method);
-            if (path.startsWith("/api/v1/admin/categories") || path.equals("/api/v1/admin/medicines")) {
+            if (path.startsWith("/api/v1/admin/categories") || path.startsWith("/api/v1/admin/medicines")) {
                 assertTrue(operation.at("/security/0/bearerAuth").isArray(), path);
             } else if (path.endsWith("/me") || path.endsWith("/logout")) {
                 assertTrue(operation.at("/security/0/bearerAuth").isArray(), path);
@@ -81,6 +81,30 @@ class OpenApiIntegrationTest {
         assertFalse(paths.get("/api/v1/auth/me").at("/get/responses/403").isObject());
         assertTrue(paths.get("/api/v1/auth/register").at("/post/responses/201").isObject());
         assertTrue(paths.get("/api/v1/auth/logout").at("/post/responses/204").isObject());
+    }
+
+    @Test
+    void documentsStrictMedicineUpdate() throws Exception {
+        var spec = json.readTree(get("/v3/api-docs", 200));
+        var patch = spec.path("paths").path("/api/v1/admin/medicines/{id}").path("patch");
+        assertTrue(patch.at("/requestBody/required").asBoolean());
+        assertEquals("id", patch.at("/parameters/0/name").asString());
+        assertEquals("int64", patch.at("/parameters/0/schema/format").asString());
+        assertEquals("#/components/schemas/AdminMedicineUpdate",
+                patch.at("/requestBody/content/application~1json/schema/$ref").asString());
+        var schema = spec.at("/components/schemas/AdminMedicineUpdate");
+        assertEquals(2, schema.get("minProperties").asInt());
+        assertFalse(schema.get("additionalProperties").asBoolean());
+        assertEquals(1, schema.get("required").size());
+        assertEquals("version", schema.at("/required/0").asString());
+        assertEquals(Set.of("version","categoryId","name","manufacturer","pack","description","price",
+                "requiresPrescription","active"), schema.get("properties").propertyNames());
+        assertEquals("^(0|[1-9][0-9]{0,9})(\\.[0-9]{1,2})?$", schema.at("/properties/price/pattern").asString());
+        assertEquals("#/components/schemas/AdminMedicine",
+                patch.at("/responses/200/content/application~1json/schema/$ref").asString());
+        for (String code : Set.of("200","400","401","403","404","409","415","500")) {
+            assertTrue(patch.at("/responses/" + code + "/headers/X-Request-ID").isObject(), code);
+        }
     }
 
     @Test

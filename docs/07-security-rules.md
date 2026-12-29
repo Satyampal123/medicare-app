@@ -18,6 +18,12 @@ Only ADMIN may create medicines through `POST /api/v1/admin/medicines`. Resolve 
 
 Deny by default. Allow anonymous registration and login POSTs and public GETs for category and medicine listings, numeric medicine details and explicitly permitted Swagger UI and OpenAPI resources. Invalid bearer tokens still fail authentication. Check roles in Spring Security and ownership inside services. Use principal-derived customer IDs. Return 404 for another customer's resource. An administrator may review only a linked pending file. Log every file access attempt and administrative mutation.
 
+ADMIN medicine PATCH uses the existing numeric route and trusted current identity. At READ COMMITTED, lock the medicine first and compare its expected version. Lock and recheck the effective category for every move or final active state, including active no-ops. Never explicitly lock the old category on a move. Inactive same-category edits and deactivation without a move need only the medicine lock. No automatic retries.
+
+After validation, flush a real change once. In the same transaction write at most one event per changed group, in order. Use `MEDICINE_METADATA_UPDATED` for text, category or prescription changes, `MEDICINE_PRICE_CHANGED` for price and `MEDICINE_ACTIVATED` or `MEDICINE_DEACTIVATED` for activity. Use the authenticated administrator, medicine ID and server correlation UUID. Any failure rolls back the entire edit and all events. Never include private image keys or submitted metadata in audits. No audit for a true no-op.
+
+Before a manual medicine edit, verify the intended fixture ID and SKU against the admin listing. A matching version alone cannot identify the intended fixture. For an approved correction, use the existing PATCH endpoint with the current version and preserve prior versions and audit events. Correlate the corrective events with the response request ID.
+
 Validate request lengths, numeric bounds and allowed fields. Use parameterized persistence queries. Render strings as text, avoid unsafe HTML and restrict image origins. Apply a restrictive Content Security Policy, frame protection, nosniff, HSTS on production HTTPS and no-store on private responses. Limit request sizes at proxy and application.
 
 ## Prescription handling

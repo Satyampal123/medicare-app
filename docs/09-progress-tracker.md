@@ -1,6 +1,8 @@
 # 09 · Progress tracker
 
-**Status on 29 December 2026** — Phase 3.7.1 was verified in commit `8b59757` and merged through PR #2 at `a123e70`. Regression commit `c4df5ac` is on the feature branch and has not merged into `main`. Phase 3.7.2 brings the implemented API count from 12 to 13. Implementation, functional verification and production and test source reviews are complete. The user confirmed 18/18 manual and 9/9 database checks. JAR integrity passed. Focused verification passed 193/193. Full regression and independent packaging each passed 606/606. The user accepted the retained Maven logs and partial Surefire XML evidence. The local commit awaits separate approval. Phase 3.7.3 has not started. Phase 3.7 and Phase 3 (Catalog) remain in progress.
+**Status on 29 December 2026** — Phase 3.7.1 was verified in commit `8b59757` and merged through PR #2 at `a123e70`. Regression commit `c4df5ac` is on the feature branch and has not merged into `main`. Phase 3.7.2 brings the implemented API count from 12 to 13. Implementation, functional verification and production and test source reviews are complete. The user confirmed 18/18 manual and 9/9 database checks. JAR integrity passed. Focused verification passed 193/193. Full regression and independent packaging each passed 606/606. The user accepted the retained Maven logs and partial Surefire XML evidence. Phase 3.7.2 was committed and pushed to `feature-SatyamPal` at `fb74bbe`, matching its remote-tracking reference. Main remains at `a123e70`. Phase 3.7.3 implementation and accepted functional verification are complete locally. Commit, push and publication remain pending. Phase 3.7 and Catalog remain in progress.
+
+**Provisional API coverage** — Local 14/41 (34.1%), with 27 operations remaining. Published `feature-SatyamPal` has 13/41 until push and published `main` has 12/41. These counts measure API operations only and do not indicate overall project completion.
 
 | Phase | Status | Evidence or next action |
 |---|---|---|
@@ -22,13 +24,48 @@
 | 3.6.2 · Admin category creation | Verified | ADMIN can create an active category. The category and its success audit commit atomically. |
 | 3.6.3 · Admin category editing and activation | Verified | ADMIN can rename and change activity through a single versioned PATCH. |
 | 3.7.1 · Admin medicine listing | Verified | Read-only GET with six optional parameters, exact stock and version, private image storage and shared search predicates. |
-| 3.7.2 · Admin medicine creation | Functionally verified, commit approval pending | ADMIN-only POST with strict input, category locking, global SKU uniqueness, zero stock and atomic audit. |
-| Remaining Catalog features | Pending | Medicine editing and activation, inventory adjustments and history, Angular catalog screens and end-to-end workflows remain pending. |
+| 3.7.2 · Admin medicine creation | Verified and pushed as `fb74bbe` | ADMIN-only POST with strict input, category locking, global SKU uniqueness, zero stock and atomic audit. |
+| 3.7.3 · Admin medicine editing, activation and deactivation | Implemented and functionally verified locally | Production and test reviews complete. Commit, push and publication pending. |
+| Remaining Catalog features | Pending | Inventory adjustments and history, Angular catalog screens and end-to-end workflows remain pending. |
 | 4 · Cart | Not started | C4 |
 | 5 · Files | Not started | C5 |
 | 6 · Placement and review | Not started | C6, A5 |
 | 7 · Fulfillment | Not started | C7, A6–A7 |
 | 8 · Release readiness | Not started | [Release gates](07-security-rules.md) |
+
+## Phase 3.7.3 · 29 December 2026
+
+The user approved 28 decisions for ADMIN-only `PATCH /api/v1/admin/medicines/{id}` and expanded the scope from 15 to 16 files after inspection showed that `updateDetails()` strips omitted historical text and private keys. The new `Medicine.patchDetails()` validates all supplied details before assignment and preserves omitted values exactly. Constructor and full-update semantics remain intact. See the [contract](06-api-documentation.md) and [locking and audit rules](07-security-rules.md).
+
+Check the expected version under a medicine write lock before locking and rechecking the target for any move or final active state. Preserve SKU, stock and private image key. Current no-ops return 200 without writing. Stale versions conflict. Flush once, then commit changed metadata, price and activity audits in order with the medicine. No adjustment, migration, dependency or security configuration changes.
+
+| Final isolated run | Tests | Suites |
+|---|---:|---:|
+| Controller and service | 128/128 | 2 |
+| Focused catalog, authorization and OpenAPI | 441/441 | 23 |
+| Concurrency | 29/29 | 4 |
+| Full regression | 682/682 | 43 |
+| Independent package | 682/682 | 43 |
+
+All five runs exited 0 with zero failures, errors or skips. Maven summaries matched complete Surefire XML. The increase over 606/41 is 76 tests and two suites. Separate three-test Flyway V1–V4 bootstraps are excluded. SQL checks covered versioned writes, no-ops and MySQL NOWAIT error 3572 on distinct connections. Integration tests covered historical values, rollback at each audit position and before commit.
+
+Evidence is under `backend/target/evidence/373/`. Stages 01–04 use `f6fd5c84bb7540008299137067496db8`, 05–06 use `e9457aa9c7904fe99551d985f7276f8c`, 07–08 use `9ab88f11f6cb4d00971324abf0e455fa` and 09–10 use `a254c1f1bc1742329dc836d9c7a00c56`. The focused, regression and packaging source manifests match. `backend/target/medicare-3.7.3-verified.jar` is 64,501,623 bytes, SHA-256 `fcdbcd0dd999f16d2afc66029b27e3834fe813bc885b9faa39a06a4c601e4509`.
+
+Earlier attempts are retained. Corrected a workspace path and PowerShell quoting before Maven execution. First unit run passed 123 tests but the archive wrapper failed comparing summaries. The original numeric Maven exit was lost. XML and log totals were reconciled separately and a clean rerun passed. The first focused run had one failure in 430 when an authorization test deactivated the shared public fixture. A dedicated fixture fixed the interference. The first HTTP client attempted a GET with a body. The next attempt compared Windows multi-row MySQL output with LF-only text. After normalizing client output line endings, an out-of-range fixture ID correctly returned 400. Separated overflow from the valid missing ID and repeated on fresh MySQL.
+
+The verified JAR on loopback port 49715 passed 36/36 isolated HTTP checks with synthetic users and fixtures. Isolated SQL confirmed version 5 after five edits, preserved SKU, stock and private key across PATCH, no-op timestamps, unchanged category versions, zero movements and correlated ordered audits. OpenAPI and Chrome-rendered Swagger showed 14 operations (7 GET, 5 POST, 2 PATCH). Task-owned application and MySQL listeners were closed.
+
+### Manual verification and fixture recovery
+
+Production and test source reviews are complete. Functional verification was accepted based on the retained automated evidence above, the directly reviewed recovery evidence below and user confirmation of 33/33 Postman cases and 9/9 final MySQL checks. The complete raw final Postman responses and SQL outputs were not independently reviewed. Previous verified JARs and historical evidence were preserved.
+
+**Medicine 1** (`TEST-MED-372-001`) was accidentally selected instead of medicine 3 during initial manual PATCH testing. Its version rose from 0 to 7, generating nine update audit events. The user explicitly approved restoration via the existing PATCH API. The exact original pack and description were unavailable, so the user approved replacement values. The correction restored Paracetamol 650mg in category 1 at price 35.50, stock 0, active true and requiresPrescription false. It advanced the version to 8 and preserved the audit and version history.
+
+The restoration response, a subsequent independent GET response and restoration audit rows 20, 21 and 22 were directly reviewed. All three rows shared correlation ID `b74f8976-17b9-4b1a-8cb6-68accea92779`. A temporary discrepancy in database visibility resolved when the MySQL medicine state subsequently matched the API. The cause remains undetermined. No production implementation defect was established. The user confirmed the expected 13 total audits for medicine 1.
+
+**Medicine 3** (`TEST-MED-373-001`) was the intended fixture. The manual PATCH and related checks were repeated against it. The user confirmed final version 7, price 150.00, category 3, stock 0, active false, requiresPrescription true, image key NULL, 10 audits and zero inventory movements. The expected audit breakdown is one `MEDICINE_CREATED`, four `MEDICINE_METADATA_UPDATED`, two `MEDICINE_PRICE_CHANGED`, one `MEDICINE_ACTIVATED` and two `MEDICINE_DEACTIVATED`.
+
+Commit, push and publication await separate approval. Phase 3.8 has not started.
 
 ## Phase 3.7.2 verification · 29 December 2026
 
@@ -48,7 +85,7 @@ The user confirmed **18/18** development checks covering administrator login and
 
 The user confirmed **9/9** database checks. Exactly one medicine matched SKU `TEST-MED-372-001`, with stock 0, active 1, version 0 and a null image key. Its successful MEDICINE_CREATED audit targeted the created ID. It had no inventory movements, and rejected requests added no medicines. Raw SQL rows were not supplied and no development database access occurred during finalization.
 
-Retained Maven logs in `backend/target/` confirm the corrected focused, full and package totals above. In `surefire-reports/`, 40 full-run XML files from 14:08:53–14:10:33 account for 598 passing tests. The 14:14:25 listing XML covers three runtime setup checks and superseded the eight-test listing report. Separate focused and packaging XML sets are unavailable. Complete totals cannot be reconstructed from retained XML alone. On 29 December 2026, the user explicitly accepted the retained Maven logs and partial Surefire XML evidence. No additional regression run was authorized or performed. Evidence acceptance is complete. Local commit approval remains pending. No new commit, push or merge occurred.
+Retained Maven logs in `backend/target/` confirm the corrected focused, full and package totals above. In `surefire-reports/`, 40 full-run XML files from 14:08:53–14:10:33 account for 598 passing tests. The 14:14:25 listing XML covers three runtime setup checks and superseded the eight-test listing report. Separate focused and packaging XML sets are unavailable. Complete totals cannot be reconstructed from retained XML alone. On 29 December 2026, the user explicitly accepted the retained Maven logs and partial Surefire XML evidence. No additional regression run was authorized or performed. Evidence acceptance is complete. The subsequent feature commit and push are recorded below.
 
 ## Medicine search regression verification · 29 December 2026
 
@@ -212,6 +249,9 @@ The remaining work in each entry reflects the status on that date. See the miles
 | 2026-12-29 | Phase 3.7.2 preparation | Documentation reconciliation and read-only inspection approved for admin medicine creation. | Await separate approval for production implementation. |
 | 2026-12-29 | Phase 3.7.2 implementation approved | Implemented admin medicine creation. Focused 193/193, full regression and packaging each 606/606. Isolated HTTP, database and Swagger checks passed. | Await user review, manual development checks and approval before committing or proceeding. |
 | 2026-12-29 | Phase 3.7.2 documentation finalization and pre-commit inspection | Source reviews complete. User confirmed 18/18 manual and 9/9 database checks. JAR integrity and live OpenAPI verified. Maven logs corroborate complete runs, with partial XML retained. | Await evidence acceptance or separate rerun authorization and local commit approval. |
-| 2026-12-29 | Phase 3.7.2 evidence acceptance and final repository inspection | The user accepted the retained Maven logs and partial Surefire XML evidence. Corrected the status in `AGENTS.md`, `docs/08-development-phases.md` and `README.md`. The user approved including the README, expanding the proposed commit from 14 to 15 files. | Ready for separate local commit approval. |
+| 2026-12-29 | Phase 3.7.2 evidence acceptance and final repository inspection | The user accepted the retained Maven logs and partial Surefire XML evidence. Corrected the status in `AGENTS.md`, `docs/08-development-phases.md` and `README.md`. The user approved including the README, expanding the proposed commit from 14 to 15 files. | Evidence accepted. |
+| 2026-12-29 | Phase 3.7.2 publication | Pushed `fb74bbe` and verified feature synchronization. | Main unchanged. |
+| 2026-12-29 | Phase 3.7.3 local implementation | Approved preservation fix, strict PATCH and atomic audits. Full regression and packaging each passed 682/682. Packaged HTTP, SQL and Swagger checks passed. | Isolated checks passed. |
+| 2026-12-29 | Phase 3.7.3 recovery and acceptance | Corrected medicine 1 via approved PATCH, preserved history and repeated checks on medicine 3. Source reviews complete. User confirmed Postman 33/33 and MySQL 9/9. | Functional verification accepted. Commit, push and publication pending. |
 
 For each subsequent change record date, phase, affected features, checks and results, open issues and next action. Mark Verified only with evidence against the [phase exit criteria](08-development-phases.md).

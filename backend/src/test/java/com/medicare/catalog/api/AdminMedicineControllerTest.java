@@ -171,4 +171,79 @@ class AdminMedicineControllerTest {
         data.put(field, " " + max + " ");
         assertDoesNotThrow(() -> AdminMedicineDtos.Create.parse(json.writeValueAsBytes(data)));
     }
+
+    private void badPatch(String id, String body, String type, int expected) throws Exception {
+        var result = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .patch(PATH + "/" + id).contentType(type).content(body)).andReturn().getResponse();
+        assertEquals(expected, result.getStatus());
+        assertEquals(result.getHeader("X-Request-ID"), json.readTree(result.getContentAsString()).get("requestId").asString());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void patchDelegatesOnlyPresentFields() throws Exception {
+        var result = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .patch(PATH + "/7").contentType("application/json")
+                .content("{\"version\":0,\"name\":\"\\u2003A  B! \",\"active\":false}")).andReturn();
+        assertEquals(200, result.getResponse().getStatus());
+        verify(service).update(7, new AdminMedicineDtos.Update(0, null, "A  B!", null, null, null, null, null, false));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"id","sku","stock","imageKey","imageUrl","categoryName","createdAt","updatedAt",
+            "actorId","role","action","targetId","targetType","outcome","requestId","correlationId","unknown"})
+    void rejectsProtectedProperties(String field) throws Exception {
+        badPatch("7", json.writeValueAsString(Map.of("version", 0, "active", true, field, 7)), "application/json", 400);
+    }
+
+    @Test
+    void rejectsAmbiguityCoercionAndOverflow() throws Exception {
+        for (String invalid : List.of("", "{", "null", "[]", "true", "{}", "{\"version\":0}", "{\"active\":false}",
+                "{\"version\":0,\"active\":false,\"active\":true}", "{\"version\":0,\"active\":false} {}",
+                "{\"version\":0,\"name\":\"\\uD800\"}")) badPatch("7", invalid, "application/json", 400);
+        for (String field : List.of("version","categoryId","name","manufacturer","description","pack","price",
+                "active","requiresPrescription")) {
+            for (String raw : List.of("null","[]","{}", "\" \"", "1.5", "1e1", "-1","9223372036854775808")) {
+                String other = field.equals("version") ? "\"active\":true" : "\"version\":0";
+                badPatch("7", "{" + other + ",\"" + field + "\":" + raw + "}", "application/json", 400);
+            }
+        }
+        for (String entry : List.of("\"categoryId\":0","\"categoryId\":\"1\"","\"price\":25",
+                "\"active\":\"false\"","\"requiresPrescription\":0","\"name\":true")) {
+            badPatch("7", "{\"version\":0," + entry + "}", "application/json", 400);
+        }
+        String valid = "{\"version\":0,\"active\":false}";
+        for (String id : List.of("0","9223372036854775808")) badPatch(id, valid, "application/json", 400);
+        badPatch("7", valid, "text/plain", 415);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0","025.50","25.500","+25","-25","1e3"," 25.50 ","10000000000","1\n"})
+    void rejectsBadPatchPrice(String price) throws Exception {
+        badPatch("7", json.writeValueAsString(Map.of("version", 0, "price", price)), "application/json", 400);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"name,160","manufacturer,160","pack,100","description,65535"})
+    void patchUnicodeLimits(String field, int limit) throws Exception {
+        String max = field.equals("description") ? "\u20ac".repeat(limit / 3) : "\ud83d\udc8a".repeat(limit);
+        assertDoesNotThrow(() -> AdminMedicineDtos.Update.parse(json.writeValueAsBytes(
+                Map.of("version", Long.MAX_VALUE, "categoryId", Long.MAX_VALUE, field, " " + max + " "))));
+        badPatch("7", json.writeValueAsString(Map.of("version", 0, field, max + "x")), "application/json", 400);
+    }
+
+    @Test
+    void combinedPatchReturnsExactAdministrativeRecord() throws Exception {
+        var expected = new AdminMedicineDtos.Response(7, 3, "Care", "SKU", "New", "Maker", "Pack",
+                "Desc", null, "0.01", 15, false, false, 5);
+        var input = new AdminMedicineDtos.Update(4, 3L, "New", null, null, null, "0.01", false, false);
+        when(service.update(7, input)).thenReturn(expected);
+        var result = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .patch(PATH + "/7").contentType("application/json").content(json.writeValueAsBytes(
+                        Map.of("version", 4, "categoryId", 3, "name", " New ", "price", "0.01",
+                                "active", false, "requiresPrescription", false)))).andReturn().getResponse();
+        assertEquals(200, result.getStatus());
+        assertEquals(json.readTree(json.writeValueAsBytes(expected)), json.readTree(result.getContentAsByteArray()));
+        verify(service).update(7, input);
+    }
 }
