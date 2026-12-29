@@ -1,5 +1,13 @@
 package com.medicare.catalog.application;
 
+import com.medicare.audit.application.AuditWriter;
+import com.medicare.audit.domain.AuditAction;
+import com.medicare.catalog.api.AdminMedicineDtos.Create;
+import com.medicare.catalog.persistence.CategoryRepository;
+import com.medicare.common.error.ApiErrorCode;
+import com.medicare.common.error.ApiException;
+import java.math.BigDecimal;
+import org.springframework.transaction.annotation.Isolation;
 import com.medicare.catalog.api.AdminMedicineDtos.Response;
 import com.medicare.catalog.domain.Medicine;
 import com.medicare.catalog.persistence.MedicineRepository;
@@ -14,8 +22,26 @@ public class AdminMedicineService {
     private static final int LOW_STOCK_LIMIT = 10;
     private final MedicineRepository medicines;
 
-    public AdminMedicineService(MedicineRepository medicines) {
+    private final CategoryRepository categories;
+    private final AuditWriter audit;
+
+    public AdminMedicineService(MedicineRepository medicines, CategoryRepository categories, AuditWriter audit) {
         this.medicines = medicines;
+        this.categories = categories;
+        this.audit = audit;
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Response create(Create request) {
+        // Serialize the first active reference with category deactivation.
+        var category = categories.findByIdForUpdate(request.categoryId())
+                .orElseThrow(() -> new ApiException(ApiErrorCode.RESOURCE_NOT_FOUND));
+        if (!category.active()) throw new ApiException(ApiErrorCode.RESOURCE_CONFLICT);
+        var medicine = new Medicine(category, request.sku(), request.name(), request.manufacturer(),
+                request.pack(), request.description(), null, new BigDecimal(request.price()), request.requiresPrescription());
+        var saved = medicines.saveAndFlush(medicine);
+        audit.recordSuccess(AuditAction.MEDICINE_CREATED, saved.id());
+        return response(saved);
     }
 
     @Transactional(readOnly = true)

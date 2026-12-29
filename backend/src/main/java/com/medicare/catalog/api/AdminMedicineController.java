@@ -16,6 +16,11 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import com.medicare.common.error.ApiErrorCode;
 import com.medicare.common.error.ApiException;
 import java.util.TreeMap;
+import java.net.URI;
+import io.swagger.v3.oas.annotations.headers.Header;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -27,6 +32,35 @@ public class AdminMedicineController {
 
     public AdminMedicineController(AdminMedicineService medicines) {
         this.medicines = medicines;
+    }
+
+    @Operation(summary = "Create a medicine", description = "ADMIN only. Creates an active medicine with zero stock.",
+            security = @SecurityRequirement(name = "bearerAuth"),
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = AdminMedicineDtos.Create.class))))
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "Medicine created",
+                content = @Content(mediaType = "application/json", schema = @Schema(implementation = Response.class)),
+                headers = @Header(name = "Location", description = "Public medicine detail path", schema = @Schema(type = "string"))),
+        @ApiResponse(responseCode = "400", description = "Invalid input",
+                content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrors.Problem.class))),
+        @ApiResponse(responseCode = "401", description = "Missing or invalid credentials",
+                content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrors.Problem.class))),
+        @ApiResponse(responseCode = "403", description = "ADMIN role required",
+                content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrors.Problem.class))),
+        @ApiResponse(responseCode = "404", description = "Category missing",
+                content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrors.Problem.class))),
+        @ApiResponse(responseCode = "409", description = "Inactive category or duplicate SKU",
+                content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrors.Problem.class))),
+        @ApiResponse(responseCode = "415", description = "Expected JSON",
+                content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrors.Problem.class))),
+        @ApiResponse(responseCode = "500", description = "Unexpected server error",
+                content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrors.Problem.class)))
+    })
+    @PostMapping(value = "/api/v1/admin/medicines", consumes = "application/json")
+    public ResponseEntity<Response> create(@RequestBody byte[] body) {
+        var created = medicines.create(AdminMedicineDtos.Create.parse(body));
+        return ResponseEntity.created(URI.create("/api/v1/medicines/" + created.id())).body(created);
     }
 
     @Operation(summary = "List medicines for administrators",

@@ -64,7 +64,7 @@ class CatalogAuthorizationTest {
             return ResponseEntity.noContent().header("X-Catalog-Probe", "reached").build();
         }
 
-        @RequestMapping(value = "/admin/medicines", method = {RequestMethod.POST, RequestMethod.PATCH})
+        @RequestMapping(value = "/admin/medicines", method = RequestMethod.PATCH)
         ResponseEntity<Void> medicineWrites() {
             return reached();
         }
@@ -133,7 +133,7 @@ class CatalogAuthorizationTest {
 
     @ParameterizedTest
     @CsvSource({
-        "GET, admin/medicines", "POST, admin/medicines", "PATCH, admin/medicines/123",
+        "GET, admin/medicines", "PATCH, admin/medicines/123",
         "POST, admin/medicines/123/adjustments", "GET, admin/medicines/123/movements"
     })
     void adminOnly(String method, String path) throws Exception {
@@ -145,6 +145,24 @@ class CatalogAuthorizationTest {
         if (method.equals("POST") || method.equals("PATCH")) {
             checkWithBody(method, path, 204);
         }
+    }
+
+    @Test
+    void adminMedicineCreationRequiresRealAdministrator() throws Exception {
+        var category = categories.saveAndFlush(new Category("Create " + UUID.randomUUID()));
+        String sku = UUID.randomUUID().toString();
+        String path = "admin/medicines";
+        String body = json.writeValueAsString(Map.of("categoryId", category.id(), "sku", sku, "name", "Test",
+                "manufacturer", "Sample", "description", "Synthetic", "pack", "Box",
+                "price", "12", "requiresPrescription", false));
+        for (String input : List.of(body, "{", "{\"role\":\"ADMIN\"}")) {
+            check("POST", path, null, 401, input);
+            check("POST", path, "invalid", 401, input);
+            check("POST", path, customer, 403, input);
+        }
+        assertFalse(medicines.existsBySku(sku));
+        check("POST", path, admin, 201, body);
+        assertTrue(medicines.existsBySku(sku));
     }
 
     @Test
@@ -285,6 +303,10 @@ class CatalogAuthorizationTest {
         assertTrue(marker.isEmpty());
         assertEquals(expected == 401 ? List.of("Bearer") : List.of(),
                 response.headers().allValues("WWW-Authenticate"));
+        if (expected == 201) {
+            assertTrue(json.readTree(response.body()).get("id").asLong() > 0);
+            return;
+        }
         if (expected == 200) {
             var page = json.readTree(response.body());
             if (path.startsWith("medicines/")) {

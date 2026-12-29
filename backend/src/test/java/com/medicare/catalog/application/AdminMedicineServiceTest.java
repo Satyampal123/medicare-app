@@ -10,6 +10,13 @@ import com.medicare.catalog.persistence.MedicineRepository;
 import com.medicare.common.api.PageResponse;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
+import com.medicare.catalog.api.AdminMedicineDtos.Create;
+import com.medicare.catalog.persistence.CategoryRepository;
+import com.medicare.audit.application.AuditWriter;
+import com.medicare.audit.domain.AuditAction;
+import com.medicare.common.error.ApiException;
+import com.medicare.common.error.ApiErrorCode;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -19,7 +26,61 @@ import org.springframework.transaction.annotation.Transactional;
 
 class AdminMedicineServiceTest {
     private final MedicineRepository repository = mock(MedicineRepository.class);
-    private final AdminMedicineService service = new AdminMedicineService(repository);
+    private final CategoryRepository categories = mock(CategoryRepository.class);
+    private final AuditWriter audit = mock(AuditWriter.class);
+    private final AdminMedicineService service = new AdminMedicineService(repository, categories, audit);
+    private final Create input = new Create(7, "ABC", "Sample", "Maker", "Box", "Full", "25.5", false);
+
+    @Test
+    void locksThenFlushesBeforeRecordingCreation() {
+        var category = spy(new Category("Care"));
+        doReturn(7L).when(category).id();
+        when(categories.findByIdForUpdate(7L)).thenReturn(Optional.of(category));
+        when(repository.saveAndFlush(any(Medicine.class))).thenAnswer(call -> {
+            Medicine entity = call.getArgument(0);
+            assertSame(category, entity.category());
+            assertNull(entity.imageKey());
+            var saved = spy(entity);
+            doReturn(42L).when(saved).id();
+            return saved;
+        });
+        assertEquals(new Response(42, 7, "Care", "ABC", "Sample", "Maker", "Box", "Full", null,
+                "25.50", 0, false, true, 0), service.create(input));
+        var order = inOrder(categories, repository, audit);
+        order.verify(categories).findByIdForUpdate(7L);
+        order.verify(repository).saveAndFlush(any(Medicine.class));
+        order.verify(audit).recordSuccess(AuditAction.MEDICINE_CREATED, 42L);
+        verifyNoMoreInteractions(categories, repository, audit);
+    }
+
+    @Test
+    void missingAndInactiveCategoriesPreventWrites() {
+        assertEquals(ApiErrorCode.RESOURCE_NOT_FOUND, assertThrows(ApiException.class, () -> service.create(input)).errorCode());
+        var category = new Category("Inactive");
+        category.deactivate();
+        when(categories.findByIdForUpdate(7L)).thenReturn(Optional.of(category));
+        assertEquals(ApiErrorCode.RESOURCE_CONFLICT, assertThrows(ApiException.class, () -> service.create(input)).errorCode());
+        verifyNoInteractions(repository, audit);
+    }
+
+    @Test
+    void propagatesAuditFailure() {
+        var category = new Category("Care");
+        when(categories.findByIdForUpdate(7L)).thenReturn(Optional.of(category));
+        var saved = medicine(category, 9, "ABC");
+        when(repository.saveAndFlush(any(Medicine.class))).thenReturn(saved);
+        var failure = new IllegalStateException();
+        doThrow(failure).when(audit).recordSuccess(AuditAction.MEDICINE_CREATED, 9L);
+        assertSame(failure, assertThrows(IllegalStateException.class, () -> service.create(input)));
+    }
+
+    @Test
+    void failedFlushDoesNotAudit() {
+        when(categories.findByIdForUpdate(7L)).thenReturn(Optional.of(new Category("Care")));
+        when(repository.saveAndFlush(any(Medicine.class))).thenThrow(new IllegalStateException());
+        assertThrows(IllegalStateException.class, () -> service.create(input));
+        verifyNoInteractions(audit);
+    }
 
     @Test
     void mapsBothStatesAndOrdersByNameThenId() {

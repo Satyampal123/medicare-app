@@ -2,7 +2,7 @@
 
 MediCare is a planned online pharmacy storefront with a customer shopping journey and an administrator workspace for catalog, inventory, prescriptions and fulfillment. Tata 1mg informs the shopping experience. MediCare will use original branding, assets and layouts.
 
-**Status** — Phase 2 authentication. Phase 3 awaits approval.
+**Status** — Phase 3 (Catalog) is in progress. The local implementation includes 13 backend API operations through Phase 3.7.2, covering authentication, public medicine browsing, administrative category management, administrative medicine listing and medicine creation. Phase 3.7.2 is functionally verified and awaits local commit approval. See the [progress tracker](docs/09-progress-tracker.md) for verification evidence and remaining work.
 
 | Location | Intended contents |
 |---|---|

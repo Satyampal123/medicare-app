@@ -10,6 +10,8 @@ import com.medicare.common.error.ApiErrors;
 import com.medicare.common.request.CorrelationIdFilter;
 import com.medicare.common.request.RequestIds;
 import java.util.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -73,5 +75,100 @@ class AdminMedicineControllerTest {
                 "fieldErrors", Map.of(field, "Invalid value"), "requestId", response.getHeader(RequestIds.HEADER)),
                 json.readValue(response.getContentAsByteArray(), Map.class));
         verifyNoInteractions(service);
+    }
+
+    private Map<String, Object> request() {
+        return new TreeMap<>(Map.of("categoryId", 7, "sku", " A-B ", "name", "\u2003Test  Name ",
+                "manufacturer", " Maker ", "pack", " Box ", "description", " First\nSecond ",
+                "price", "25.5", "requiresPrescription", false));
+    }
+
+    private void reject(String body, String type, int status, String... fields) throws Exception {
+        var result = mvc.perform(post(PATH).contentType(type).content(body)).andReturn().getResponse();
+        assertEquals(status, result.getStatus());
+        var problem = json.readTree(result.getContentAsByteArray());
+        assertEquals(status == 400 ? "INVALID_INPUT" : "UNSUPPORTED_MEDIA", problem.get("code").asString());
+        assertEquals(result.getHeader(RequestIds.HEADER), problem.get("requestId").asString());
+        if (fields.length > 0) {
+            var errors = problem.get("fieldErrors");
+            assertEquals(Set.of(fields), errors.propertyNames());
+            for (String field : fields) assertEquals("Invalid value", errors.get(field).asString());
+        }
+        verifyNoInteractions(service);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void createsNormalizedMedicine(boolean prescription) throws Exception {
+        var fields = request();
+        fields.put("requiresPrescription", prescription);
+        var expected = new AdminMedicineDtos.Create(7, "A-B", "Test  Name", "Maker", "Box", "First\nSecond", "25.5", prescription);
+        var created = new AdminMedicineDtos.Response(9, 7, "Care", "A-B", "Test  Name", "Maker", "Box",
+                "First\nSecond", null, "25.50", 0, prescription, true, 0);
+        when(service.create(expected)).thenReturn(created);
+        var result = mvc.perform(post(PATH).contentType("application/json").content(json.writeValueAsBytes(fields)))
+                .andReturn().getResponse();
+        assertEquals(201, result.getStatus());
+        assertEquals("/api/v1/medicines/9", result.getHeader("Location"));
+        assertEquals(json.readTree(json.writeValueAsBytes(created)), json.readTree(result.getContentAsByteArray()));
+        verify(service).create(expected);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"categoryId", "sku", "name", "manufacturer", "pack", "description", "price", "requiresPrescription"})
+    void requiredAndStrict(String field) throws Exception {
+        var data = request();
+        data.remove(field);
+        reject(json.writeValueAsString(data), "application/json", 400, field);
+        data.put(field, null);
+        reject(json.writeValueAsString(data), "application/json", 400, field);
+        for (Object value : List.of(List.of(), Map.of(), "  ", 0, 1.5)) {
+            data.put(field, value);
+            reject(json.writeValueAsString(data), "application/json", 400, field);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"id","stock","active","imageKey","imageUrl","version","categoryName","createdAt",
+            "updatedAt","actorId","requestId","role","extra"})
+    void rejectsInjectedProperties(String key) throws Exception {
+        var data = request();
+        data.put(key, key.equals("active") ? true : 0);
+        reject(json.writeValueAsString(data), "application/json", 400);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "0.00", "-1", "+1", "25.555", "25.500", "025.50", "10000000000.00",
+            "1e3", "25,50", " 25.50 ", ".5", "25.", "1\n"})
+    void rejectsInvalidPrices(String price) throws Exception {
+        var data = request();
+        data.put("price", price);
+        reject(json.writeValueAsString(data), "application/json", 400, "price");
+    }
+
+    @Test
+    void rejectsMalformedAmbiguousOrCoercedInput() throws Exception {
+        String body = json.writeValueAsString(request());
+        for (String bad : List.of("", "{}", "{", "null", "[]", "true", body + " {}", body + " junk",
+                "{\"sku\":\"other\"," + body.substring(1), body.replace("Maker", "\\uD800"),
+                body.replace("First", "\\uDC00"), body.replace("false", "\"true\""),
+                body.replace(":7", ":9223372036854775808"), body.replace(":7", ":-1"),
+                body.replace(":7", ":7.0"), body.replace(":7", ":\"7\""),
+                body.replace("false", "\"false\""), body.replace("false", "1"), body.replace("\"25.5\"", "25.5"))) {
+            reject(bad, "application/json", 400);
+        }
+        reject(body.replace("Maker", " ").replace("25.5", "0"), "application/json", 400, "manufacturer", "price");
+        for (String type : List.of("text/plain", "multipart/form-data")) reject(body, type, 415);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"sku,64", "name,160", "manufacturer,160", "pack,100", "description,65535"})
+    void enforcesNormalizedLimits(String field, int limit) throws Exception {
+        var data = request();
+        String max = field.equals("description") ? "\u20ac".repeat(limit / 3) : "\ud83d\udc8a".repeat(limit);
+        data.put(field, max + "x");
+        reject(json.writeValueAsString(data), "application/json", 400, field);
+        data.put(field, " " + max + " ");
+        assertDoesNotThrow(() -> AdminMedicineDtos.Create.parse(json.writeValueAsBytes(data)));
     }
 }

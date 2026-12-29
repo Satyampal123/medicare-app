@@ -84,10 +84,45 @@ class OpenApiIntegrationTest {
     }
 
     @Test
+    void documentsStrictMedicineCreation() throws Exception {
+        var spec = json.readTree(get("/v3/api-docs", 200));
+        var post = spec.path("paths").path("/api/v1/admin/medicines").path("post");
+        assertTrue(post.at("/security/0/bearerAuth").isArray());
+        assertTrue(post.at("/requestBody/required").asBoolean());
+        assertEquals("#/components/schemas/AdminMedicineCreate",
+                post.at("/requestBody/content/application~1json/schema/$ref").asString());
+        var schema = spec.at("/components/schemas/AdminMedicineCreate");
+        var fields = schema.get("properties");
+        var names = Set.of("categoryId", "sku", "name", "manufacturer", "pack", "description", "price", "requiresPrescription");
+        assertEquals(names, fields.propertyNames());
+        var required = new java.util.HashSet<String>();
+        schema.get("required").forEach(field -> required.add(field.asString()));
+        assertEquals(names, required);
+        assertFalse(schema.get("additionalProperties").asBoolean());
+        assertEquals("int64", fields.at("/categoryId/format").asString());
+        assertEquals(1, fields.at("/categoryId/minimum").asInt());
+        java.util.Map.of("sku", 64, "name", 160, "manufacturer", 160, "pack", 100).forEach((key, max) -> {
+            assertEquals(1, fields.get(key).get("minLength").asInt());
+            assertEquals(max.intValue(), fields.get(key).get("maxLength").asInt());
+        });
+        assertTrue(fields.at("/description/description").asString().contains("65535 UTF-8 bytes"));
+        assertFalse(fields.get("description").has("maxLength"));
+        assertEquals("string", fields.at("/price/type").asString());
+        assertTrue(fields.at("/price/pattern").asString().contains("[0-9]"));
+        assertEquals("boolean", fields.at("/requiresPrescription/type").asString());
+        var responses = post.get("responses");
+        assertEquals(Set.of("201","400","401","403","404","409","415","500"), responses.propertyNames());
+        assertEquals("#/components/schemas/AdminMedicine",
+                responses.at("/201/content/application~1json/schema/$ref").asString());
+        assertTrue(responses.at("/201/headers/Location").isObject());
+        for (var response : responses) assertTrue(response.at("/headers/X-Request-ID").isObject());
+    }
+
+    @Test
     void adminMedicineListingHasDedicatedPageAndSixFilters() throws Exception {
         var spec = json.readTree(get("/v3/api-docs", 200));
         var route = spec.get("paths").get("/api/v1/admin/medicines");
-        assertEquals(Set.of("get"), route.propertyNames());
+        assertEquals(Set.of("get", "post"), route.propertyNames());
         var get = route.get("get");
         assertEquals(Set.of("200", "400", "401", "403", "500"), get.get("responses").propertyNames());
         var names = new java.util.HashSet<String>();

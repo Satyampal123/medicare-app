@@ -61,7 +61,7 @@ All paths below include /admin. Require ADMIN for every operation. Admin resourc
 | POST /admin/categories | name | Verified in 3.6.2. Returns 201 with id, name, active and version. |
 | PATCH /admin/categories/{id} | version and at least one of name or active | Verified in 3.6.3. Returns 200 with id, name, active and version. |
 | GET /admin/medicines | q, categoryId, active, lowStock, page, size | Verified in 3.7.1. Read-only administrative page including stock and activity. |
-| POST /admin/medicines | sku, categoryId, name, manufacturer, pack, description, price, requiresPrescription, optional imageKey | Active medicine with zero stock, 201 |
+| POST /admin/medicines | categoryId, sku, name, manufacturer, pack, description, price, requiresPrescription | Active medicine with zero stock, 201 |
 | PATCH /admin/medicines/{id} | Creation fields except sku, plus active | Updated medicine |
 | POST /admin/medicines/{id}/adjustments | delta, reason, version | Movement and updated stock/version, 201 |
 | GET /admin/medicines/{id}/movements | page, size | Dated movement history with kind, delta, balance and reason |
@@ -76,6 +76,31 @@ All paths below include /admin. Require ADMIN for every operation. Admin resourc
 | POST /admin/prescriptions/{id}/review | orderVersion, decision APPROVED or REJECTED, reason required for rejection | Updated order detail |
 | GET /admin/dashboard | None | pendingReview, confirmed, packed, shipped and lowStock counts |
 | GET /admin/reports/orders | Required from and to UTC timestamps | countsByStatus, deliveredValue, currency |
+
+**POST /api/v1/admin/medicines** requires an ADMIN bearer token and `Content-Type: application/json`. Send one object with exactly eight required fields. Omitted, null, duplicate, unknown or mistyped fields, malformed JSON and trailing content return 400. No scalar coercion is allowed.
+
+```json
+{
+  "categoryId": 1,
+  "sku": "MED-PARA-500-10",
+  "name": "Paracetamol 500 mg",
+  "manufacturer": "Example Pharma",
+  "pack": "Strip of 10 tablets",
+  "description": "Synthetic catalog description.",
+  "price": "25.50",
+  "requiresPrescription": false
+}
+```
+
+- `categoryId` is a JSON integer from 1 through 9223372036854775807. The transaction locks the category for writing and verifies activity under that lock.
+- Supply nonblank strings for `sku`, `name`, `manufacturer`, `pack` and `description`. Java `strip()` removes surrounding whitespace and preserves internal formatting and case. The first four limits are 64, 160, 160 and 100 Unicode code points respectively. Description allows up to 65,535 UTF-8 bytes after stripping. Malformed Unicode is invalid.
+- SKU is immutable and globally unique across categories and activity states. MySQL enforces case-insensitive, accent-sensitive uniqueness.
+- `price` is an INR string per pack from `"0.01"` through `"9999999999.99"` matching `^(0|[1-9][0-9]{0,9})(\.[0-9]{1,2})?$`. No whitespace, signs, exponents or rounding. The response always shows two fractional digits.
+- `requiresPrescription` is a JSON boolean. Omit all server-managed fields including stock, active, version, imageKey and imageUrl. Uploads and initial inventory adjustments are separate workflows.
+
+HTTP 201 returns one 14-field admin medicine object as defined for the listing below, with the generated ID, locked category name, active true, stock 0, version 0 and imageUrl null. Headers include `Location: /api/v1/medicines/{id}` and the server-generated `X-Request-ID`. The medicine and one MEDICINE_CREATED audit event commit together. No inventory movement is created. Public detail reports inStock false.
+
+Errors use the shared problem body. Invalid input returns 400 `INVALID_INPUT`, missing or invalid authentication 401 `UNAUTHORIZED`, CUSTOMER 403 `FORBIDDEN`, missing category 404 `RESOURCE_NOT_FOUND`, inactive category or duplicate SKU 409 `RESOURCE_CONFLICT`, unsupported content type 415 `UNSUPPORTED_MEDIA` and unexpected persistence or audit failures 500 `SERVER_ERROR`.
 
 **GET /api/v1/admin/medicines** requires ADMIN. It returns both medicine activity states, including medicines in inactive categories. It performs no writes and emits no audit events. Combine supplied filters with AND. Unknown parameters are ignored.
 
