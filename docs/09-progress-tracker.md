@@ -1,6 +1,6 @@
 # 09 · Progress tracker
 
-**Status on 28 December 2026** — Phase 3.7.1 implementation and verification are complete. The local Git commit is pending. Phase 3.7 and Phase 3 (Catalog) remain in progress. Further development requires separate approval.
+**Status on 29 December 2026** — Phase 3.7.1 was verified in commit `8b59757` and merged through PR #2 at `a123e70`. The project still has 12 implemented APIs. Five new regression cases passed and await commit. Ankur’s PR #1 remains open. Phase 3.7 and Phase 3 (Catalog) remain in progress. Phase 3.7.2 has not started and requires separate approval.
 
 | Phase | Status | Evidence or next action |
 |---|---|---|
@@ -28,6 +28,17 @@
 | 6 · Placement and review | Not started | C6, A5 |
 | 7 · Fulfillment | Not started | C7, A6–A7 |
 | 8 · Release readiness | Not started | [Release gates](07-security-rules.md) |
+
+## Medicine search regression verification · 29 December 2026
+
+The merge preview for Ankur’s PR #1 (`5dd1d0e`) produced conflict markers in five of seven files. We retained the existing production implementation and adapted five cases from Ankur’s independent filter and literal-character tests. The test diff added 34 lines across two files with no deletions. Production code, API contracts, security, dependencies and migrations remain unchanged.
+
+- `MedicineControllerTest.java` verifies search-only delegation with Unicode whitespace normalization and category-only delegation. Each case checks pagination and passes the omitted filter as null.
+- `MedicineListingIntegrationTest.java` verifies literal backslash, underscore and percent searches. Each case checks the exact returned ID and filtered totals against an active competitor and an inactive match.
+
+Focused tests passed **37/37** (29 controller and 8 listing integration). The first full run reported 54 errors across five existing suites that disable Flyway and require a pre-migrated schema. On a fresh disposable MySQL instance, a Flyway-enabled listing test applied V1–V4 before the full rerun. Fresh Surefire reports confirmed **540/540 passed across 39 suites** with zero failures, errors or skips, up from 535. The three setup checks are excluded from this total.
+
+The focused and final full runs used separate loopback MySQL 8.0.44 instances with verified server UUIDs, ports and data directories. Test accounts were restricted to `medicare_test`. Cleanup checks found no remaining temporary data directories or listeners on any of the six ports used. The development database was untouched.
 
 ## Phase 3.7.1 verification · 28 December 2026
 
@@ -173,6 +184,7 @@ The remaining work in each entry reflects the status on that date. See the miles
 | 2026-12-28 | Phase 3.6.1 | Admin category listing verified with isolated HTTP, Swagger and full regression. | Await separate approval for further work. |
 | 2026-12-28 | Phase 3.6.2 | Admin category creation verified with audit, rollback, concurrency, HTTP, Swagger and full regression. | Await separate approval for further work. |
 | 2026-12-28 | Phase 3.6.3 | Category PATCH verified with concurrent transactions, rollback, isolated HTTP and Swagger. | Await separate approval. |
-| 2026-12-28 | Phase 3.7.1 | Admin medicine listing complete. Regression passed 535/535 across 39 suites. The user confirmed all 18 manual Postman checks. | Local Git commit pending. |
+| 2026-12-28 | Phase 3.7.1 | Admin medicine listing complete. Regression passed 535/535 across 39 suites. The user confirmed all 18 manual Postman checks. | Committed as `8b59757` and merged through PR #2 at `a123e70`. |
+| 2026-12-29 | PR #1 review and medicine search regression tests | Adapted five cases from Ankur’s `5dd1d0e`. Focused tests passed 37/37 and full regression passed 540/540 across 39 suites after schema initialization. | Regression commit pending. PR #1 remains open. Phase 3.7.2 has not started. |
 
 For each subsequent change record date, phase, affected features, checks and results, open issues and next action. Mark Verified only with evidence against the [phase exit criteria](08-development-phases.md).

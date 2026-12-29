@@ -10,7 +10,9 @@ import com.medicare.catalog.domain.Medicine;
 import com.medicare.catalog.persistence.MedicineRepository;
 import java.math.BigDecimal;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.*;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -130,6 +132,21 @@ class MedicineListingIntegrationTest {
         assertPage("?q=_&" + category, 0, 20, 1, unrelated);
         assertPage("?q=absent-" + key, 0, 20, 0);
         assertPage("?categoryId=" + Long.MAX_VALUE, 0, 20, 0);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\\", "_", "%"})
+    void searchesForEmbeddedLiteralCharacters(String literal) throws Exception {
+        String key = UUID.randomUUID().toString();
+        var category = categories.saveAndFlush(new Category("Literal " + key));
+        String term = "Test" + literal + key;
+        var match = fixture(category, term, false);
+        var competitor = fixture(category, "TestX" + key, false);
+        var hidden = fixture(category, term, false);
+        hidden.deactivate();
+        medicines.saveAllAndFlush(List.of(match, competitor, hidden));
+
+        assertPage("?q=" + URLEncoder.encode(term, StandardCharsets.UTF_8), 0, 20, 1, match);
     }
 
     @ParameterizedTest
