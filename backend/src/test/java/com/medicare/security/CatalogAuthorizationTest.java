@@ -52,7 +52,7 @@ class CatalogAuthorizationTest {
     static class Probe {
         @RequestMapping({"/categories", "/medicines", "/medicines/", "/medicines/{id}",
             "/medicines/{id}/", "/medicines/{id}/{extra}", "/admin/categories",
-            "/admin/categories/{id}", "/admin/medicines/{id}",
+            "/admin/categories/{id}",
             "/admin/medicines/{id}/adjustments", "/admin/medicines/{id}/movements", "/admin/unlisted",
             "/categories/", "/categories/{id}", "/medicines-extra", "/Medicines",
             "/admin/categories/", "/admin/medicines/", "/admin/medicines/{id}/",
@@ -64,7 +64,7 @@ class CatalogAuthorizationTest {
             return ResponseEntity.noContent().header("X-Catalog-Probe", "reached").build();
         }
 
-        @RequestMapping(value = "/admin/medicines", method = {RequestMethod.POST, RequestMethod.PATCH})
+        @RequestMapping(value = "/admin/medicines", method = RequestMethod.PATCH)
         ResponseEntity<Void> medicineWrites() {
             return reached();
         }
@@ -133,7 +133,7 @@ class CatalogAuthorizationTest {
 
     @ParameterizedTest
     @CsvSource({
-        "GET, admin/medicines", "POST, admin/medicines", "PATCH, admin/medicines/123",
+        "GET, admin/medicines",
         "POST, admin/medicines/123/adjustments", "GET, admin/medicines/123/movements"
     })
     void adminOnly(String method, String path) throws Exception {
@@ -145,6 +145,40 @@ class CatalogAuthorizationTest {
         if (method.equals("POST") || method.equals("PATCH")) {
             checkWithBody(method, path, 204);
         }
+    }
+
+    @Test
+    void adminMedicineCreationRequiresRealAdministrator() throws Exception {
+        var category = categories.saveAndFlush(new Category("Create " + UUID.randomUUID()));
+        String sku = UUID.randomUUID().toString();
+        String path = "admin/medicines";
+        String body = json.writeValueAsString(Map.of("categoryId", category.id(), "sku", sku, "name", "Test",
+                "manufacturer", "Sample", "description", "Synthetic", "pack", "Box",
+                "price", "12", "requiresPrescription", false));
+        for (String input : List.of(body, "{", "{\"role\":\"ADMIN\"}")) {
+            check("POST", path, null, 401, input);
+            check("POST", path, "invalid", 401, input);
+            check("POST", path, customer, 403, input);
+        }
+        assertFalse(medicines.existsBySku(sku));
+        check("POST", path, admin, 201, body);
+        assertTrue(medicines.existsBySku(sku));
+    }
+
+    @Test
+    void medicinePatchRequiresRealAdministrator() throws Exception {
+        var category = categories.saveAndFlush(new Category("Patch " + UUID.randomUUID()));
+        long editedId = medicines.saveAndFlush(sample(category)).id();
+        String path = "admin/medicines/" + editedId;
+        String body = json.writeValueAsString(Map.of("version", 0, "active", false));
+        for (String input : List.of(body, "{", "{\"role\":\"ADMIN\"}")) {
+            check("PATCH", path, null, 401, input);
+            check("PATCH", path, "invalid", 401, input);
+            check("PATCH", path, customer, 403, input);
+        }
+        assertTrue(medicines.findById(editedId).orElseThrow().active());
+        check("PATCH", path, admin, 200, body);
+        assertFalse(medicines.findById(editedId).orElseThrow().active());
     }
 
     @Test
@@ -216,7 +250,7 @@ class CatalogAuthorizationTest {
         "GET, Medicines", "GET, medicines/123/reviews", "GET, medicines/12a",
         "POST, admin/unlisted", "PATCH, admin/unlisted", "PUT, admin/categories",
         "PATCH, admin/medicines", "GET, admin/medicines/123", "POST, admin/categories/123",
-        "PATCH, admin/medicines/abc", "PATCH, admin/categories/123/extra",
+        "PATCH, admin/medicines/abc", "PATCH, admin/medicines/-1", "PATCH, admin/medicines/1.5", "PATCH, admin/categories/123/extra",
         "POST, admin/medicines/abc/adjustments", "GET, admin/medicines/abc/movements",
         "POST, admin/medicines/123/adjustment", "GET, admin/medicines/123/movement",
         "POST, admin/medicines/123/adjustments/extra", "GET, admin/medicines/123/movements/extra",
@@ -285,8 +319,18 @@ class CatalogAuthorizationTest {
         assertTrue(marker.isEmpty());
         assertEquals(expected == 401 ? List.of("Bearer") : List.of(),
                 response.headers().allValues("WWW-Authenticate"));
+        if (expected == 201) {
+            assertTrue(json.readTree(response.body()).get("id").asLong() > 0);
+            return;
+        }
         if (expected == 200) {
             var page = json.readTree(response.body());
+            if (method.equals("PATCH")) {
+                assertEquals("admin/medicines/" + page.get("id").asLong(), path);
+                assertEquals(1, page.get("version").asLong());
+                assertFalse(page.get("active").asBoolean());
+                return;
+            }
             if (path.startsWith("medicines/")) {
                 assertEquals(medicineId, page.get("id").asLong());
                 assertEquals("Authorization fixture", page.get("description").asString());

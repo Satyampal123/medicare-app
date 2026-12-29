@@ -88,6 +88,23 @@ class MedicineControllerTest {
     }
 
     @Test
+    void stripsSearchWhitespaceAndPassesNullCategory() throws Exception {
+        when(service.list(1, 5, "Tablet", null)).thenReturn(new PageResponse<>(List.of(), 1, 5, 0, 0));
+        var response = mvc.perform(get(PATH + "?page=1&size=5").param("q", "\u2003Tablet  "))
+                .andReturn().getResponse();
+        assertEquals(200, response.getStatus());
+        verify(service).list(1, 5, "Tablet", null);
+    }
+
+    @Test
+    void passesCategoryWithNullSearchAndDefaultPagination() throws Exception {
+        when(service.list(0, 20, null, 7L)).thenReturn(new PageResponse<>(List.of(), 0, 20, 0, 0));
+        var response = mvc.perform(get(PATH + "?categoryId=7")).andReturn().getResponse();
+        assertEquals(200, response.getStatus());
+        verify(service).list(0, 20, null, 7L);
+    }
+
+    @Test
     void stripsSearchWhitespaceAndPassesBothFilters() throws Exception {
         when(service.list(1, 5, "Tablet", 7L)).thenReturn(new PageResponse<>(List.of(), 1, 5, 0, 0));
         var response = mvc.perform(get(PATH + "?categoryId=7&page=1&size=5").param("q", "  Tablet  "))
