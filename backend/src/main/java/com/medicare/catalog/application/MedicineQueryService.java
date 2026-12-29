@@ -10,6 +10,9 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.medicare.catalog.api.MedicineDtos.Detail;
+import com.medicare.common.error.ApiErrorCode;
+import com.medicare.common.error.ApiException;
 
 @Service
 public class MedicineQueryService {
@@ -108,6 +111,30 @@ public class MedicineQueryService {
                                 medicine.stock() > 0,
                                 medicine.requiresPrescription()
                         ))
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public Detail getById(long id) {
+
+        Medicine medicine = medicines.findById(id)
+                .filter(Medicine::active)
+                .orElseThrow(() ->
+                        new ApiException(ApiErrorCode.RESOURCE_NOT_FOUND)
+                );
+
+        return new Detail(
+                medicine.id(),
+                medicine.category().id(),
+                medicine.sku(),
+                medicine.name(),
+                medicine.manufacturer(),
+                medicine.pack(),
+                medicine.description(),
+                null,
+                medicine.price().toPlainString(),
+                medicine.stock() > 0,
+                medicine.requiresPrescription()
         );
     }
 }

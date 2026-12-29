@@ -1,6 +1,6 @@
 # 06 · REST API contract
 
-Proposed base path /api/v1. Send JSON except multipart uploads and binary downloads. Use camelCase, numeric IDs, UTC ISO 8601 timestamps and decimal strings such as "80.00" for INR. Send `Authorization: Bearer <accessToken>` for protected calls. Only the authentication endpoints are implemented in Phase 2. Braces denote path parameters.
+Base path /api/v1. Send JSON except multipart uploads and binary downloads. Use camelCase, numeric IDs, UTC ISO 8601 timestamps and decimal strings such as "80.00" for INR. Send `Authorization: Bearer <accessToken>` for protected calls. Authentication endpoints were implemented in Phase 2. Phase 3 implements public category listing, medicine listing, search, category filtering and medicine detail. Remaining routes are planned unless explicitly marked as implemented. Braces denote path parameters.
 
 Lists return {items, page, size, totalElements, totalPages}. Default page 0, size 20, maximum 100. Use stable ID tie breaks. Catalog sorts by name, histories and queues newest first. All query fields are optional unless stated. Successful operations return 200 unless specified. Creation returns 201. Include Location when the new resource has a detail URL. Empty successes return 204.
 
@@ -15,11 +15,150 @@ Registration accepts a nonblank name up to 100 characters, normalized email up t
 | POST /auth/login | email, password | 200 with accessToken, expiresAt (UTC timestamp) and user (summary) |
 | GET /auth/me | Signed in | Current user summary |
 | POST /auth/logout | Signed in | All account tokens revoked, 204 |
-| GET /categories (planned) | page, size | Active categories with id and name |
-| GET /medicines (planned) | q, categoryId, page, size | Active cards matching case-insensitive name or manufacturer substring |
-| GET /medicines/{id} (planned) | None | Active card plus description |
+| GET /categories | page, size | Active categories with id and name |
+| GET /medicines | q, categoryId, page, size | Active cards matching case-insensitive name or manufacturer substring |
+| GET /medicines/{id} | Positive numeric medicine ID | Active medicine details including description |
 
 User summary includes id, name, email and role. Card includes id, categoryId, sku, name, manufacturer, pack, imageUrl (nullable), price, inStock and requiresPrescription. Use approved static image assets only.
+
+### Public category listing
+
+`GET /api/v1/categories`
+
+- Accessible to anonymous users, CUSTOMER and ADMIN accounts.
+- Returns active categories with id and name.
+- Sorts by name and ID in ascending order.
+- Default page is 0 and default size is 20.
+- Supported page sizes are 1–100.
+- Invalid pagination returns HTTP 400.
+- Invalid or expired bearer tokens return HTTP 401.
+
+### Public medicine listing, search and category filtering
+
+`GET /api/v1/medicines`
+
+Returns paginated active medicine cards.
+
+| Query parameter | Description |
+|---|---|
+| q | Case-insensitive substring search against medicine name or manufacturer |
+| categoryId | Filter medicines by category ID |
+| page | Zero-based page number, default 0 |
+| size | Page size between 1 and 100, default 20 |
+
+Search and category filtering can be combined. Results are sorted by medicine name and ID in ascending order.
+
+SQL wildcard characters in search input are escaped to support literal substring matching.
+
+Inactive medicines are excluded from public results. Internal image keys, raw stock quantities and administrative fields are not exposed. The imageUrl field currently returns null.
+
+Example requests:
+
+```http
+GET /api/v1/medicines
+GET /api/v1/medicines?q=Paracetamol
+GET /api/v1/medicines?categoryId=2
+GET /api/v1/medicines?q=Vitamin&categoryId=2
+GET /api/v1/medicines?page=0&size=20
+```
+
+Search, filtering and combined-filter behavior have been implemented and verified through automated regression and manual API testing. All five manual search scenarios passed on 29 December 2026.
+
+- Omitted `q`: HTTP 200 with active medicines.
+- Explicit empty `q`: HTTP 400 with `INVALID_INPUT`.
+- Whitespace-only `q`: HTTP 400 with `INVALID_INPUT`.
+- Case-insensitive medicine name search: HTTP 200 with matching active medicines.
+- Nonmatching search: HTTP 200 with an empty `items` array, `totalElements: 0` and `totalPages: 0`.
+
+Empty and whitespace-only search values return a field validation error for `q` with the message `Must contain 1 to 100 characters`.
+
+Phase 3.5.3 closure and Phase 3.5.4 numbering and closure were approved on 29 December 2026.
+
+### Public medicine detail API
+
+`GET /api/v1/medicines/{id}`
+
+Implemented and verified as part of the public catalog backend.
+
+- Accessible to anonymous users, CUSTOMER and ADMIN accounts.
+- Returns only active medicines.
+- Returns medicine description in addition to the public medicine card fields.
+- Does not expose internal image keys, raw stock quantities or administrative fields.
+- Returns imageUrl as null until approved image assets are implemented.
+- Returns prices as INR decimal strings.
+- Returns inStock as true when the available stock quantity is greater than zero.
+- Performs read-only database access.
+- Inactive and nonexistent medicines return HTTP 404.
+
+#### Example request
+
+```http
+GET /api/v1/medicines/1
+```
+
+#### Example successful response (HTTP 200)
+
+Illustrative synthetic medicine data:
+
+```json
+{
+  "id": 1,
+  "categoryId": 1,
+  "sku": "TEST-MED-001",
+  "name": "Paracetamol 500mg",
+  "manufacturer": "Demo Pharma",
+  "pack": "10 Tablets",
+  "description": "Sample medicine for API testing.",
+  "imageUrl": null,
+  "price": "30.00",
+  "inStock": true,
+  "requiresPrescription": false
+}
+```
+
+#### Response codes
+
+| Status | Meaning |
+|---|---|
+| 200 | Active medicine retrieved successfully |
+| 400 | Invalid medicine ID reaching controller validation |
+| 401 | Invalid or expired bearer token, or anonymous access to a denied route |
+| 403 | Authenticated access to a denied route |
+| 404 | Medicine does not exist or is inactive |
+
+A zero medicine ID returns HTTP 400. Negative and nonnumeric ID paths are rejected by the existing deny-by-default security rules before reaching the controller.
+
+Inactive and nonexistent medicines use the same RESOURCE_NOT_FOUND error response.
+
+#### Example error response (HTTP 404)
+
+```json
+{
+  "code": "RESOURCE_NOT_FOUND",
+  "message": "Resource not found.",
+  "fieldErrors": {},
+  "requestId": "550e8400-e29b-41d4-a716-446655440000"
+}
+```
+
+Responses include a server-generated X-Request-ID header. Error responses use the shared API error structure and include the corresponding requestId.
+
+#### Security and authorization
+
+| Scenario | Expected response |
+|---|---|
+| Anonymous request for active medicine | 200 |
+| CUSTOMER request for active medicine | 200 |
+| ADMIN request for active medicine | 200 |
+| Request for inactive medicine with valid authentication or no token | 404 |
+| Request for nonexistent medicine with valid authentication or no token | 404 |
+| Request with invalid bearer token | 401 |
+| Anonymous request with negative or nonnumeric ID path | 401 |
+| Authenticated request with negative or nonnumeric ID path | 403 |
+
+Query parameters cannot grant administrative privileges or bypass authorization rules.
+
+Automated controller, service, OpenAPI and authorization tests verify successful retrieval, invalid input, inactive and missing medicines, public access, invalid bearer tokens and query parameter security.
 
 ## Customer routes
 
@@ -75,7 +214,14 @@ Low stock means an active medicine with at most ten packs, including zero. Repor
 
 Return {code, message, fieldErrors, requestId}. fieldErrors maps input names to messages. Example response for 409 follows.
 
-    {"code":"QUOTE_CHANGED","message":"Refresh your cart and review the new total.","fieldErrors":{},"requestId":"req-42"}
+```json
+{
+  "code": "QUOTE_CHANGED",
+  "message": "Refresh your cart and review the new total.",
+  "fieldErrors": {},
+  "requestId": "req-42"
+}
+```
 
 | Status | Meaning |
 |---|---|

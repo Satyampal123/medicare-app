@@ -1,5 +1,7 @@
+
 package com.medicare.catalog.api;
 
+import com.medicare.catalog.api.MedicineDtos.Detail;
 import com.medicare.catalog.api.MedicineDtos.Summary;
 import com.medicare.catalog.application.MedicineQueryService;
 import com.medicare.common.api.PageResponse;
@@ -14,9 +16,12 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import java.util.Locale;
+
+import java.util.Map;
 import java.util.TreeMap;
+
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -30,6 +35,7 @@ public class MedicineController {
         this.medicines = medicines;
     }
 
+    // List and search active medicines
     @Operation(summary = "List and search active medicines")
     @ApiResponses({
             @ApiResponse(
@@ -115,6 +121,7 @@ public class MedicineController {
                 if (category <= 0) {
                     errors.put("categoryId", "Must be a positive integer");
                 }
+
             } catch (NumberFormatException exception) {
                 errors.put("categoryId", "Must be a positive integer");
             }
@@ -132,5 +139,65 @@ public class MedicineController {
                 search,
                 category
         );
+    }
+
+    // Get medicine details by ID
+
+    @Operation(summary = "Get medicine details by ID")
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Medicine details retrieved successfully",
+                    useReturnTypeSchema = true
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid medicine ID",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrors.Problem.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Invalid or expired credentials",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrors.Problem.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Medicine not found or inactive",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrors.Problem.class)
+                    )
+            )
+    })
+
+    @GetMapping("/api/v1/medicines/{id}")
+    public Detail getById(@PathVariable("id") String id) {
+
+        long medicineId;
+
+        try {
+            medicineId = Long.parseLong(id);
+
+        } catch (NumberFormatException exception) {
+            throw new ApiException(
+                    ApiErrorCode.INVALID_INPUT,
+                    Map.of("id", "Must be a positive integer")
+            );
+        }
+
+        if (medicineId <= 0) {
+            throw new ApiException(
+                    ApiErrorCode.INVALID_INPUT,
+                    Map.of("id", "Must be a positive integer")
+            );
+        }
+
+        return medicines.getById(medicineId);
     }
 }

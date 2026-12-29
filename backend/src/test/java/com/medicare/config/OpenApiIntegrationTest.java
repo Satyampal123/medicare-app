@@ -57,8 +57,15 @@ class OpenApiIntegrationTest {
         assertEquals("bearer", scheme.get("scheme").asString());
         assertEquals("JWT", scheme.get("bearerFormat").asString());
         var paths = spec.get("paths");
-        assertEquals(Set.of("/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/me",
-                "/api/v1/admin/me", "/api/v1/auth/logout", "/api/v1/categories", "/api/v1/medicines"),
+        assertEquals(Set.of(
+                        "/api/v1/auth/register",
+                        "/api/v1/auth/login",
+                        "/api/v1/auth/me",
+                        "/api/v1/admin/me",
+                        "/api/v1/auth/logout",
+                        "/api/v1/categories",
+                        "/api/v1/medicines",
+                        "/api/v1/medicines/{id}"),
                 paths.propertyNames());
         assertTrue(spec.path("security").isEmpty());
         for (String path : paths.propertyNames()) {

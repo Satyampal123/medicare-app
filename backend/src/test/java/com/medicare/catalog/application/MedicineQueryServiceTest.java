@@ -17,6 +17,10 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.junit.jupiter.api.Test;
+import com.medicare.catalog.api.MedicineDtos.Detail;
+import com.medicare.common.error.ApiErrorCode;
+import com.medicare.common.error.ApiException;
+import java.util.Optional;
 
 class MedicineQueryServiceTest {
     @ParameterizedTest
@@ -90,5 +94,83 @@ class MedicineQueryServiceTest {
                 org.mockito.ArgumentMatchers.<Specification<Medicine>>notNull(),
                 eq(request)
         );
+    }
+    @Test
+    void returnsActiveMedicineDetail() {
+
+        var repository = mock(MedicineRepository.class);
+        var category = mock(Category.class);
+        var medicine = mock(Medicine.class);
+
+        when(category.id()).thenReturn(2L);
+        when(medicine.id()).thenReturn(10L);
+        when(medicine.active()).thenReturn(true);
+        when(medicine.category()).thenReturn(category);
+        when(medicine.sku()).thenReturn("MED-001");
+        when(medicine.name()).thenReturn("Sample Medicine");
+        when(medicine.manufacturer()).thenReturn("Maker");
+        when(medicine.pack()).thenReturn("15 tablets");
+        when(medicine.description()).thenReturn("Sample description");
+        when(medicine.price()).thenReturn(new BigDecimal("35.00"));
+        when(medicine.stock()).thenReturn(10);
+        when(medicine.requiresPrescription()).thenReturn(false);
+
+        when(repository.findById(10L))
+                .thenReturn(Optional.of(medicine));
+
+        var service = new MedicineQueryService(repository);
+
+        Detail result = service.getById(10L);
+
+        assertEquals(
+                new Detail(
+                        10L, 2L, "MED-001",
+                        "Sample Medicine", "Maker",
+                        "15 tablets", "Sample description",
+                        null, "35.00", true, false
+                ),
+                result
+        );
+
+        verify(repository).findById(10L);
+        verify(medicine, never()).imageKey();
+    }
+    @Test
+    void rejectsNonexistentMedicine() {
+
+        var repository = mock(MedicineRepository.class);
+
+        when(repository.findById(99L))
+                .thenReturn(Optional.empty());
+
+        var service = new MedicineQueryService(repository);
+
+        assertThrows(
+                ApiException.class,
+                () -> service.getById(99L)
+        );
+
+        verify(repository).findById(99L);
+    }
+    @Test
+    void rejectsInactiveMedicine() {
+
+        var repository = mock(MedicineRepository.class);
+        var medicine = mock(Medicine.class);
+
+        when(medicine.active()).thenReturn(false);
+
+        when(repository.findById(10L))
+                .thenReturn(Optional.of(medicine));
+
+        var service = new MedicineQueryService(repository);
+
+        assertThrows(
+                ApiException.class,
+                () -> service.getById(10L)
+        );
+
+        verify(repository).findById(10L);
+        verify(medicine, never()).category();
     }
 }

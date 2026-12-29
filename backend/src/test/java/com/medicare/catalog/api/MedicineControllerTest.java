@@ -16,6 +16,12 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tools.jackson.databind.ObjectMapper;
+import com.medicare.catalog.api.MedicineDtos.Detail;
+import com.medicare.common.error.ApiErrorCode;
+import com.medicare.common.error.ApiException;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class MedicineControllerTest {
     private static final String PATH = "/api/v1/medicines";
@@ -154,5 +160,84 @@ class MedicineControllerTest {
         );
 
         verifyNoInteractions(service);
+    }
+    @Test
+    void returnsMedicineDetailById() throws Exception {
+
+        var medicine = new Detail(
+                10L,
+                2L,
+                "MED-001",
+                "Sample Medicine",
+                "Maker",
+                "15 tablets",
+                "Sample description",
+                null,
+                "35.00",
+                true,
+                false
+        );
+
+        when(service.getById(10L)).thenReturn(medicine);
+
+        var response = mvc.perform(get(PATH + "/10"))
+                .andReturn()
+                .getResponse();
+
+        assertEquals(200, response.getStatus());
+
+        var actual = json.readTree(
+                response.getContentAsByteArray()
+        );
+
+        assertEquals(10L, actual.get("id").asLong());
+        assertEquals(2L, actual.get("categoryId").asLong());
+        assertEquals("MED-001", actual.get("sku").asText());
+        assertEquals("Sample Medicine", actual.get("name").asText());
+        assertEquals("Maker", actual.get("manufacturer").asText());
+        assertEquals("15 tablets", actual.get("pack").asText());
+        assertEquals("Sample description", actual.get("description").asText());
+
+        assertTrue(actual.get("imageUrl").isNull());
+
+        assertEquals("35.00", actual.get("price").asText());
+        assertTrue(actual.get("inStock").asBoolean());
+        assertFalse(actual.get("requiresPrescription").asBoolean());
+
+        verify(service).getById(10L);
+    }
+    @ParameterizedTest
+    @CsvSource({
+            "abc",
+            "0",
+            "-1",
+            "1.5",
+            "9223372036854775808"
+    })
+    void rejectsInvalidMedicineId(String id) throws Exception {
+
+        var response = mvc.perform(
+                get(PATH + "/" + id)
+        ).andReturn().getResponse();
+
+        assertEquals(400, response.getStatus());
+
+        verifyNoInteractions(service);
+    }
+    @Test
+    void returns404WhenMedicineNotFound() throws Exception {
+
+        when(service.getById(99L))
+                .thenThrow(new ApiException(
+                        ApiErrorCode.RESOURCE_NOT_FOUND
+                ));
+
+        var response = mvc.perform(get(PATH + "/99"))
+                .andReturn()
+                .getResponse();
+
+        assertEquals(404, response.getStatus());
+
+        verify(service).getById(99L);
     }
 }
