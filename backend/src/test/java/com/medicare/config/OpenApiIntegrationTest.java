@@ -15,11 +15,11 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-    "server.address=127.0.0.1",
-    "spring.datasource.url=${TEST_DB_URL}",
-    "spring.datasource.username=${TEST_DB_USERNAME}",
-    "spring.datasource.password=${TEST_DB_PASSWORD}",
-    "medicare.jwt.secret=${TEST_JWT_SECRET}"
+        "server.address=127.0.0.1",
+        "spring.datasource.url=${TEST_DB_URL}",
+        "spring.datasource.username=${TEST_DB_USERNAME}",
+        "spring.datasource.password=${TEST_DB_PASSWORD}",
+        "medicare.jwt.secret=${TEST_JWT_SECRET}"
 })
 @ContextConfiguration(initializers = IsolatedMySqlInitializer.class)
 class OpenApiIntegrationTest {
@@ -58,13 +58,15 @@ class OpenApiIntegrationTest {
         assertEquals("JWT", scheme.get("bearerFormat").asString());
         var paths = spec.get("paths");
         assertEquals(Set.of("/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/me",
-                "/api/v1/admin/me", "/api/v1/auth/logout", "/api/v1/categories", "/api/v1/medicines",
-                "/api/v1/medicines/{id}", "/api/v1/admin/categories", "/api/v1/admin/categories/{id}",
-                "/api/v1/admin/medicines", "/api/v1/admin/medicines/{id}",
-                "/api/v1/admin/medicines/{id}/adjustments", "/api/v1/admin/medicines/{id}/movements"),
+                        "/api/v1/admin/me", "/api/v1/auth/logout", "/api/v1/categories", "/api/v1/medicines",
+                        "/api/v1/medicines/{id}", "/api/v1/admin/categories", "/api/v1/admin/categories/{id}",
+                        "/api/v1/admin/medicines", "/api/v1/admin/medicines/{id}",
+                        "/api/v1/admin/medicines/{id}/adjustments", "/api/v1/admin/medicines/{id}/movements",
+                        "/api/v1/cart", "/api/v1/cart/items/{medicineId}"),
                 paths.propertyNames());
         assertTrue(spec.path("security").isEmpty());
         for (String path : paths.propertyNames()) {
+            if (path.startsWith("/api/v1/cart")) continue;
             String method = path.matches(".*/(register|login|logout|adjustments)") ? "post" : "get";
             if (path.startsWith("/api/v1/admin/") && path.endsWith("/{id}")) method = "patch";
             var operation = paths.get(path).get(method);
@@ -85,6 +87,73 @@ class OpenApiIntegrationTest {
     }
 
     @Test
+    void documentsCartOperations() throws Exception {
+        var spec = json.readTree(get("/v3/api-docs", 200));
+        var paths = spec.get("paths");
+
+        var cart = paths.get("/api/v1/cart");
+        var items = paths.get("/api/v1/cart/items/{medicineId}");
+
+        assertNotNull(cart);
+        assertNotNull(items);
+
+        assertEquals(Set.of("get"), cart.propertyNames());
+        assertEquals(Set.of("put", "delete"), items.propertyNames());
+
+        var cartGet = cart.get("get");
+        var cartPut = items.get("put");
+        var cartDelete = items.get("delete");
+
+        for (var operation : java.util.List.of(
+                cartGet, cartPut, cartDelete)) {
+
+            assertTrue(operation.at("/security/0/bearerAuth").isArray());
+
+            assertTrue(operation.at(
+                    "/responses/401/headers/X-Request-ID").isObject());
+        }
+
+        assertTrue(cartGet.path("parameters").isEmpty());
+
+        for (String status : Set.of("200", "401", "403", "500")) {
+            assertTrue(cartGet.at("/responses/" + status).isObject(),
+                    "Cart GET response " + status);
+        }
+
+        for (String status : Set.of(
+                "200", "400", "401", "403",
+                "404", "409", "415", "500")) {
+            assertTrue(cartPut.at("/responses/" + status).isObject(),
+                    "Cart PUT response " + status);
+        }
+
+        assertTrue(cartPut.path("requestBody").isObject());
+
+        for (String status : Set.of(
+                "200", "400", "401", "403", "409", "500")) {
+            assertTrue(cartDelete.at("/responses/" + status).isObject(),
+                    "Cart DELETE response " + status);
+        }
+
+        var putParameters = new java.util.HashSet<String>();
+
+        for (var parameter : cartPut.path("parameters")) {
+            putParameters.add(parameter.get("name").asString());
+        }
+
+        assertEquals(Set.of("medicineId"), putParameters);
+
+        var deleteParameters = new java.util.HashSet<String>();
+
+        for (var parameter : cartDelete.path("parameters")) {
+            deleteParameters.add(parameter.get("name").asString());
+        }
+
+        assertEquals(Set.of("medicineId", "cartVersion"),
+                deleteParameters);
+    }
+
+    @Test
     void documentsInventoryAdjustment() throws Exception {
         var spec = json.readTree(get("/v3/api-docs", 200));
         var paths = spec.get("paths");
@@ -92,7 +161,7 @@ class OpenApiIntegrationTest {
         for (String path : paths.propertyNames()) {
             paths.get(path).propertyNames().forEach(method -> counts.merge(method, 1, Integer::sum));
         }
-        assertEquals(java.util.Map.of("get", 8, "post", 6, "patch", 2), counts);
+        assertEquals(java.util.Map.of("get", 9, "post", 6, "patch", 2, "put", 1, "delete", 1), counts);
         var post = paths.get("/api/v1/admin/medicines/{id}/adjustments").get("post");
         assertTrue(post.at("/security/0/bearerAuth").isArray());
         assertEquals("id", post.at("/parameters/0/name").asString());
@@ -213,7 +282,7 @@ class OpenApiIntegrationTest {
         assertEquals("#/components/schemas/AdminMedicine",
                 spec.at(page.substring(1)).at("/properties/items/items/$ref").asString());
         assertEquals(Set.of("id", "categoryId", "categoryName", "sku", "name", "manufacturer", "pack",
-                "description", "imageUrl", "price", "stock", "requiresPrescription", "active", "version"),
+                        "description", "imageUrl", "price", "stock", "requiresPrescription", "active", "version"),
                 spec.at("/components/schemas/AdminMedicine/properties").propertyNames());
     }
 
@@ -274,7 +343,7 @@ class OpenApiIntegrationTest {
         assertEquals("#/components/schemas/Problem",
                 operation.at("/responses/404/content/application~1json/schema/$ref").asString());
         assertEquals(Set.of("id", "categoryId", "sku", "name", "manufacturer", "pack", "description",
-                "imageUrl", "price", "inStock", "requiresPrescription"),
+                        "imageUrl", "price", "inStock", "requiresPrescription"),
                 spec.at("/components/schemas/MedicineDetail/properties").propertyNames());
     }
 
@@ -364,6 +433,7 @@ class OpenApiIntegrationTest {
         get("/api/v1/auth/me", 401);
         get("/api/v1/admin/me", 401);
         get("/api/v1/unmapped", 401);
+        get("/api/v1/cart", 401);
     }
 
     @Test
