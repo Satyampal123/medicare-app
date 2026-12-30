@@ -1,8 +1,8 @@
 # 09 · Progress tracker
 
-**Status on 29 December 2026** — Phase 3.7.1 was verified in commit `8b59757` and merged through PR #2 at `a123e70`. Regression commit `c4df5ac` is on the feature branch and has not merged into `main`. Phase 3.7.2 brings the implemented API count from 12 to 13. Implementation, functional verification and production and test source reviews are complete. The user confirmed 18/18 manual and 9/9 database checks. JAR integrity passed. Focused verification passed 193/193. Full regression and independent packaging each passed 606/606. The user accepted the retained Maven logs and partial Surefire XML evidence. Phase 3.7.2 was committed and pushed to `feature-SatyamPal` at `fb74bbe`, matching its remote-tracking reference. Main remains at `a123e70`. Phase 3.7.3 implementation and accepted functional verification are complete locally. Commit, push and publication remain pending. Phase 3.7 and Catalog remain in progress.
+**Status on 30 December 2026** — Phase 3.7.1 was verified in commit `8b59757` and merged through PR #2 at `a123e70`. PR #4 merged search regression coverage (`c4df5ac`), medicine creation (`fb74bbe`) and medicine editing and activation (`c98608e`) into main at `1ecaf00`. Phase 3.7.2 brings the implemented API count from 12 to 13. Implementation, functional verification and production and test source reviews are complete. The user confirmed 18/18 manual and 9/9 database checks. JAR integrity passed. Focused verification passed 193/193. Full regression and independent packaging each passed 606/606. The user accepted the retained Maven logs and partial Surefire XML evidence. Phase 3.7.2 was committed and pushed to `feature-SatyamPal` at `fb74bbe`. Phase 3.7.3 was published at `c98608e`. Phase 3.8.1 was accepted and published on `feature-SatyamPal` at `99ca964`. The user accepted Phase 3.8.2 development. Commit and publication remain pending. All 11/11 Phase 3 APIs are implemented locally. Formal Phase 3 closure is pending.
 
-**Provisional API coverage** — Local 14/41 (34.1%), with 27 operations remaining. Published `feature-SatyamPal` has 13/41 until push and published `main` has 12/41. These counts measure API operations only and do not indicate overall project completion.
+**API coverage** — The local Phase 3.8.2 working tree covers 16/36 documented operations (44.4%) and 16/41 provisionally (39.0%). Published `feature-SatyamPal` at `99ca964` covers 15/36 (41.7%) and 15/41 (36.6%). Published main (`origin/main` at `1ecaf00`) covers 14/36 (38.9%) and 14/41 (34.1%). Local `main` remains at `a123e70` with 12 operations. The contract lists 36 distinct method and path pairs. Five additional contracts could not be established, so 41 remains provisional. Local remaining operations are 20 documented or 25 provisional. A4 customer administration is documented but its roadmap phase is still unassigned.
 
 | Phase | Status | Evidence or next action |
 |---|---|---|
@@ -24,14 +24,91 @@
 | 3.6.2 · Admin category creation | Verified | ADMIN can create an active category. The category and its success audit commit atomically. |
 | 3.6.3 · Admin category editing and activation | Verified | ADMIN can rename and change activity through a single versioned PATCH. |
 | 3.7.1 · Admin medicine listing | Verified | Read-only GET with six optional parameters, exact stock and version, private image storage and shared search predicates. |
-| 3.7.2 · Admin medicine creation | Verified and pushed as `fb74bbe` | ADMIN-only POST with strict input, category locking, global SKU uniqueness, zero stock and atomic audit. |
-| 3.7.3 · Admin medicine editing, activation and deactivation | Implemented and functionally verified locally | Production and test reviews complete. Commit, push and publication pending. |
-| Remaining Catalog features | Pending | Inventory adjustments and history, Angular catalog screens and end-to-end workflows remain pending. |
+| 3.7.2 · Admin medicine creation | Merged via PR #4 (`fb74bbe`) | ADMIN-only POST with strict input, category locking, global SKU uniqueness, zero stock and atomic audit. |
+| 3.7.3 · Admin medicine editing, activation and deactivation | Merged via PR #4 | Feature commit `c98608e`. |
+| 3.8.1 · Administrator stock adjustments | Accepted and published | Feature branch `99ca964`. Historical discrepancy unresolved. |
+| 3.8.2 · Inventory movement history | Development accepted by user | Local implementation complete. Commit and publication pending. |
+| Remaining Catalog features | Formal closure pending | Angular catalog screens and end-to-end workflows remain pending. Phase 3.8.3 requires separate approval. |
 | 4 · Cart | Not started | C4 |
 | 5 · Files | Not started | C5 |
 | 6 · Placement and review | Not started | C6, A5 |
 | 7 · Fulfillment | Not started | C7, A6–A7 |
 | 8 · Release readiness | Not started | [Release gates](07-security-rules.md) |
+
+## Phase 3.8.2 development acceptance · 30 December 2026
+
+**Accepted by the user. Commit and publication are pending.** The ADMIN-only, read-only `GET /api/v1/admin/medicines/{id}/movements` reuses the existing repository, movement DTO and pagination utilities. It orders by `createdAt DESC, id DESC` in a `REPEATABLE_READ` transaction. It does not change stock, insert movements or write business audits.
+
+**User-confirmed Postman results (15/15).** The user confirmed both statuses and values. Default history, pages 0–2 at size 3, an out-of-range page, empty history, unsupported sort with fixed ordering and public detail returned 200. A missing medicine returned 404. Negative page, invalid size, offset overflow and duplicate pagination returned 400. Missing credentials returned 401 and CUSTOMER access returned 403. Raw Postman responses were unavailable.
+
+**User-supplied PowerShell observations.** PID 14980 stopped, port 8080 became free and MYSQL80 stayed running. PID 25080 then listened on 8080. Development OpenAPI included the history endpoint among 16 operations (8 GET, 6 POST, 2 PATCH). The user also confirmed the artifact checksum in PowerShell. The new Java command line was unavailable, so the running JAR’s absolute path was not independently established.
+
+**User-supplied development SQL observations.** At 2026-12-30 13:17:52.617151 before testing, the database was `medicare`, UUID `f3e90ce5-96f7-11f0-b946-a841f419d5f3`, port 3306, connection 130, autocommit 1. The final summary was:
+
+| ID | SKU | Stock | Version | Active | Movements | Audits |
+|---:|---|---:|---:|---:|---:|---:|
+| 1 | TEST-MED-372-001 | 0 | 8 | 1 | 0 | 13 |
+| 3 | TEST-MED-373-001 | 0 | 0 | 1 | 0 | 1 |
+| 4 | MC381-MANUAL-001 | 0 | 7 | 1 | 7 | 8 |
+
+Medicine 4’s before-and-after screenshots showed matching ADJUSTMENT rows for actor 1. Newest first, movement IDs 7 through 1 had deltas −1, −9, −1, −109, −5, +25, +100 and corresponding balances 0, 1, 10, 11, 120, 125, 100. Final audit IDs 23–30 were all SUCCESS for actor 1 and target MEDICINE 4, with one MEDICINE_CREATED, two STOCK_INCREASED and five STOCK_DECREASED events. The pre-test count was eight. The complete pre-test audit grid was unavailable. No changes were observed in the inspected medicine state, movements or audit counts. These observations cannot establish database-wide absence of writes. Medicine 3’s historical version discrepancy remains unresolved.
+
+**Evidence retention.** The independent ChatGPT review ZIP excluded raw Surefire XML and the JAR binary. Local verification matched 111/111 packaged inputs and the JAR below. Checksums matched for the original evidence (462/462), corrected amendment (102/102) and development preflight (6/6). Under `backend/target/evidence/382/`, see `main-baseline-20261230-125639/review.zip`, `development-preflight-20261230073612Z/` and `final-acceptance-20261230075924Z/`. Closure used existing evidence only.
+
+## Phase 3.8.2 isolated verification · 30 December 2026
+
+Phase 3.8.1 was published on `feature-SatyamPal` at `99ca96482eb4778c8adbdcda83bd0dd0dd73841f`. Its dated evidence below describes earlier observations. Medicine 3’s version discrepancy and the historical cause remain unresolved. No new development data was read or changed.
+
+The local ADMIN GET uses the existing ordered repository, shared pagination and movement DTO. A read-only repeatable-read transaction covers existence, content and count. The two-actor test observed three SELECTs, including the count, with no association loads. EXPLAIN used `ix_movements_medicine_time` in a backward index scan on the fixture. Coordinated tests verified an uncommitted insert stayed invisible and a commit between content and count did not split the snapshot. Offsets can shift across requests.
+
+| Archived verification | Passed | Suites |
+|---|---:|---:|
+| Controller and service | 78/78 | 2 |
+| Focused | 564/564 | 29 |
+| Concurrency plus history | 49/49 | 6 |
+| Regression | 797/797 | 48 |
+| Independent packaging | 797/797 | 48 |
+
+All five Maven commands exited 0 with no failures, errors or skips. The 749-test baseline grew by 48 tests and one suite. The adjustment OpenAPI test was renamed and the authorization probe cases now use real handlers. Four separate three-test bootstraps on disposable MySQL 8.0.44 verified Flyway V1–V4 and are excluded from these totals.
+
+Verified Java 17 JAR `backend/target/medicare-3.8.2-verified.jar` (64,516,026 bytes, SHA-256 `039EEFEA20A76EB7C5809E1B539C3418A183815FBFD5196863D4C5EB206A6B65`). The isolated runtime passed 43/43 application API status checks. The archive contains 39 sanitized request/response records and status-only evidence for four authentication calls (two registrations and two logins). Zero requests remain unexplained. Isolated SQL snapshots matched before and after reads. OpenAPI documented 16 operations on 14 paths and Swagger rendered all 16. Evidence is under `backend/target/evidence/382/`, runtime attempt `679a11d2aae449beaaf9658fff1281ba`. Only isolated resources were stopped and removed. Development verification followed separately. Phase 3.8.3 has not started.
+
+## Phase 3.8.1 final acceptance · 30 December 2026
+
+**DEVELOPMENT ACCEPTED BY USER — LOCAL IMPLEMENTATION COMPLETE — COMMIT AND PUBLICATION PENDING**
+
+- **Independent evidence.** Archived reports confirm 75 unit, 516 focused and 43 concurrency checks passed. Regression and independent packaging each passed 749/749 across 47 suites with zero failures, errors or skips. The archive records 33/33 isolated HTTP checks, 5/5 rollback cases and 15/15 Swagger operations. All 110 source hashes matched. The earlier public GET returned 200 for medicine 4 with `inStock=false` and hid stock and version.
+- **Workbench screenshots reviewed by ChatGPT, as reported by the user.** At 2026-12-30 00:55:19.684744 the database was `medicare`, server UUID `f3e90ce5-96f7-11f0-b946-a841f419d5f3`, port 3306, connection 130, autocommit 1. Medicine 4 audit IDs 23–30 showed one creation, two increases and five decreases. All eight had valid actors, SUCCESS outcomes, correlation IDs and timestamps.
+- **User-confirmed results.** Medicines 1, 3 and 4 were active with stock 0. Their respective versions were 8, 0 and 7, movement counts 0, 0 and 7, and audit counts 13, 1 and 8. The authorized recovery deltas −109, −1, −9 and −1 produced stocks 11, 10, 1 and 0 at versions 4–7. The user confirmed the seven balances recorded below, with +125 and −125 netting to zero. All three admin searches for `MC381 Manual Inventory Fixture` returned 200. The unfiltered result showed ID 4 active at stock 0 and version 7. The low-stock filter included it when true and returned an empty list when false.
+- **Limits.** Raw recovery POST and admin GET bodies, the full medicine grid and raw ledger were unavailable. Codex did not independently capture the screenshots or privileged results. The public GET and audit screenshot support recovery. Acceptance leaves the historical cause and medicine 3 discrepancy unresolved. No implementation defect was established. Phase 3.8.2 (Inventory Movement History API) has not started.
+
+## Phase 3.8.1 recovery reconciliation (earlier snapshot) · 30 December 2026
+
+**Development acceptance remains pending.** The original 33 user-confirmed Postman checks did not reconcile with development SQL. Medicine 1 was reported at stock 0, version 8, active, with 13 audits. Medicine 3 was active at stock 0, version 0, price 100.00 and one audit, versus historical version 7, price 150.00, inactive and ten audits. Medicine 4 (`MC381-MANUAL-001`) had stock 120, version 3, four audits and three movements (+100, +25, −5). The user reports binary log findings consistent with that earlier state. The prior Codex inspection stopped at index access denial. Historical Postman responses were unavailable for independent review. No implementation defect was established. The historical cause remains unresolved.
+
+The user subsequently authorized and confirmed four recovery adjustments (−109, −1, −9, −1). Response bodies were not supplied. Expected balances across all seven adjustments are 100, 125, 120, 11, 10, 1 and 0 (+125 and −125 net to zero). Expected final state is active, stock 0, version 7 and eight successful medicine audits (one creation, two increases, five decreases). These are reconciliation targets.
+
+At 00:33 IST, fresh public GET /api/v1/medicines/4 returned 200 for the correct SKU with `inStock=false` and no stock or version fields. GET /v3/api-docs returned 200 with 15 operations. No authorized SQL connection or administrator token was available. Exact state, ledger, audits, unchanged medicines 1 and 3 and admin low-stock filters remain unverified. Archived test reports were rechecked without a rerun. See local evidence under `backend/target/evidence/381/recovery-reconciliation-20261230-003355/`. Phase 3.8.2 has not started.
+
+## Phase 3.8.1 · 29 December 2026
+
+The user approved the 48 planning decisions and 17-file scope. ADMIN-only POST /api/v1/admin/medicines/{id}/adjustments applies a signed whole-pack delta with a mandatory reason and expected version. A medicine write lock serializes inventory and metadata edits. Stock, one immutable movement and one directional audit commit together. The existing schema supports this operation. See the [contract and replay limits](06-api-documentation.md) and [security rules](07-security-rules.md).
+
+| New isolated verification | Tests passed | Suites |
+|---|---:|---:|
+| Domain, controller and service | 75/75 | 4 |
+| Focused inventory and catalog | 516/516 | 28 |
+| Concurrency | 43/43 | 5 |
+| Full backend regression | 749/749 | 47 |
+| Independent packaging | 749/749 | 47 |
+
+Final Maven runs exited 0 with zero failures, errors or skips. Fresh XML matched Maven summaries. Each isolated Flyway V1–V4 bootstrap ran three checks separately. The accepted 3.7.3 baseline was 682 tests in 43 suites. Tests exercised ledger continuity, persisted timestamp precision, five rollback cases, 14 new concurrency cases with MySQL NOWAIT checks where applicable and catalog visibility at 0, 1, 10 and 11 packs.
+
+The first focused run had five failures in 516 tests. A targeted reproduction confirmed Hibernate rejected a WRITE lock while refreshing a newly inserted immutable movement. The service now selects only the stored timestamp. The commit-failure test also confirms that its before-commit callback ran. Failed attempts remain archived.
+
+The verified JAR at `backend/target/medicare-3.8.1-verified.jar` is 64,514,418 bytes, SHA-256 `A2664C0982C326C4D6E76A0B68657F79101217D0472436ACE8E932410CBAF6EA`. On loopback port 49932, 33/33 packaged HTTP checks passed. Independent SQL reads verified balances, actors, timestamps, correlations and audit directions. OpenAPI and Chrome-rendered Swagger showed 15 operations (7 GET, 6 POST, 2 PATCH).
+
+Evidence under `backend/target/evidence/381/` uses attempt `e1c16ed8e48345efb636cd88367244d5` for stage 01, `fcaa19db3f614ab4a3297e604f9e4768` for 02–04, `ab828bda749347f9a4536e5ba7b8cf9f` for 05–06, `2463c48c003d4bea93101fbd118f4ca4` for 07–08 and `f16621280d204f58afa934d602e03e2d` for 09–10. Retain separate logs, reports and hashes. User development checks must use a fresh MC381-MANUAL- SKU and verify its ID and SKU together before every adjustment. Phase 3.8.2 has not started.
 
 ## Phase 3.7.3 · 29 December 2026
 
@@ -65,7 +142,7 @@ The restoration response, a subsequent independent GET response and restoration 
 
 **Medicine 3** (`TEST-MED-373-001`) was the intended fixture. The manual PATCH and related checks were repeated against it. The user confirmed final version 7, price 150.00, category 3, stock 0, active false, requiresPrescription true, image key NULL, 10 audits and zero inventory movements. The expected audit breakdown is one `MEDICINE_CREATED`, four `MEDICINE_METADATA_UPDATED`, two `MEDICINE_PRICE_CHANGED`, one `MEDICINE_ACTIVATED` and two `MEDICINE_DEACTIVATED`.
 
-Commit, push and publication await separate approval. Phase 3.8 has not started.
+Phase 3.7.3 was subsequently committed and pushed to the feature branch at `c98608e`.
 
 ## Phase 3.7.2 verification · 29 December 2026
 
@@ -252,6 +329,13 @@ The remaining work in each entry reflects the status on that date. See the miles
 | 2026-12-29 | Phase 3.7.2 evidence acceptance and final repository inspection | The user accepted the retained Maven logs and partial Surefire XML evidence. Corrected the status in `AGENTS.md`, `docs/08-development-phases.md` and `README.md`. The user approved including the README, expanding the proposed commit from 14 to 15 files. | Evidence accepted. |
 | 2026-12-29 | Phase 3.7.2 publication | Pushed `fb74bbe` and verified feature synchronization. | Main unchanged. |
 | 2026-12-29 | Phase 3.7.3 local implementation | Approved preservation fix, strict PATCH and atomic audits. Full regression and packaging each passed 682/682. Packaged HTTP, SQL and Swagger checks passed. | Isolated checks passed. |
-| 2026-12-29 | Phase 3.7.3 recovery and acceptance | Corrected medicine 1 via approved PATCH, preserved history and repeated checks on medicine 3. Source reviews complete. User confirmed Postman 33/33 and MySQL 9/9. | Functional verification accepted. Commit, push and publication pending. |
+| 2026-12-29 | Phase 3.7.3 recovery and acceptance | Corrected medicine 1 via approved PATCH, preserved history and repeated checks on medicine 3. Source reviews complete. User confirmed Postman 33/33 and MySQL 9/9. | Functional verification accepted. Published at `c98608e`. |
+| 2026-12-29 | Phase 3.8.0 planning and 3.8.1 implementation | Approved signed adjustments with atomic inventory and audit writes. Isolated verification passed. | Pending source review, user development checks and separate Git approval. |
+| 2026-12-30 | Phase 3.8.1 recovery reconciliation | User confirmed four recovery adjustments. Public availability and 15 OpenAPI operations verified. | Historical cause unresolved. Await SQL and authenticated GET reconciliation before acceptance. |
+| 2026-12-30 | Phase 3.8.1 development accepted by user | Local implementation complete. Evidence limits and historical discrepancy retained. | Commit and publication require separate approval. Phase 3.8.2 not started. |
+| 2026-12-30 | Phase 3.8.1 publication verified | Feature branch and local HEAD matched `99ca964`. | Previous evidence limitations retained. |
+| 2026-12-30 | Phase 3.8.2 movement history | Local implementation and isolated verification complete. | Await development acceptance, commit and publication. |
+| 2026-12-30 | PR #4 baseline correction | Verified `origin/main` at `1ecaf002b67eec840f800dddd47f70348ff64ebf` with 14 operations. The earlier 12-operation baseline at `a123e70` still describes local `main`. | Feature HEAD remains at 15 operations. The isolated 16-operation build includes the unpublished history GET. |
+| 2026-12-30 | Phase 3.8.2 development accepted | User confirmed 15/15 Postman checks. Inspected medicine state, movement rows and audit counts showed no observed changes. | Commit and publication pending. Formal Phase 3 closure awaits separate approval. |
 
 For each subsequent change record date, phase, affected features, checks and results, open issues and next action. Mark Verified only with evidence against the [phase exit criteria](08-development-phases.md).
