@@ -1,5 +1,10 @@
 package com.medicare.inventory.application;
 
+import jakarta.persistence.EntityManagerFactory;
+import jakarta.persistence.PersistenceUnitUtil;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import com.medicare.inventory.api.AdminInventoryDtos.Movement;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -128,5 +133,59 @@ class AdminInventoryServiceTest {
         verify(medicines).flush();
         if (stage.equals("medicine")) verifyNoInteractions(movements);
         if (!stage.equals("audit")) verifyNoInteractions(audit);
+    }
+
+    @Test
+    void historyRequiresExistingMedicine() {
+        assertEquals(ApiErrorCode.RESOURCE_NOT_FOUND,
+                assertThrows(ApiException.class, () -> service.history(5, 0, 20)).errorCode());
+        verify(medicines).existsById(5L);
+        verifyNoMoreInteractions(medicines, movements, entities, resolver, audit);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void historyUsesOnlyExistenceAndOrderedPage(boolean empty) {
+        var request = PageRequest.of(1, 2);
+        var row = mock(InventoryMovement.class);
+        var time = Instant.parse("2026-01-01T01:02:03.123456Z");
+        when(row.id()).thenReturn(8L);
+        when(row.actor()).thenReturn(actor);
+        when(row.kind()).thenReturn("ADJUSTMENT");
+        when(row.delta()).thenReturn(-5);
+        when(row.balance()).thenReturn(0);
+        when(row.reason()).thenReturn("Count  A");
+        when(row.createdAt()).thenReturn(time);
+        when(medicines.existsById(5L)).thenReturn(true);
+        when(movements.findByMedicineIdOrderByCreatedAtDescIdDesc(5L, request))
+                .thenReturn(new PageImpl<>(empty ? List.of() : List.of(row), request, empty ? 0 : 3));
+        var factory = mock(EntityManagerFactory.class);
+        var ids = mock(PersistenceUnitUtil.class);
+        when(entities.getEntityManagerFactory()).thenReturn(factory);
+        when(factory.getPersistenceUnitUtil()).thenReturn(ids);
+        when(ids.getIdentifier(actor)).thenReturn(12L);
+        var result = service.history(5, 1, 2);
+        assertEquals(empty ? List.of() : List.of(new Movement(8, 5, "ADJUSTMENT", -5, 0, "Count  A", 12, time)),
+                result.items());
+        assertEquals(1, result.page());
+        assertEquals(2, result.size());
+        assertEquals(empty ? 0 : 3, result.totalElements());
+        assertEquals(empty ? 0 : 2, result.totalPages());
+        verify(medicines).existsById(5L);
+        verify(movements).findByMedicineIdOrderByCreatedAtDescIdDesc(5L, request);
+        verify(entities).getEntityManagerFactory();
+        verify(row, never()).medicine();
+        verifyNoMoreInteractions(medicines, movements, resolver, audit, entities, actor);
+    }
+
+    @Test
+    void historyDoesNotRetryFailedReads() {
+        when(medicines.existsById(5L)).thenReturn(true);
+        var request = PageRequest.of(0, 20);
+        when(movements.findByMedicineIdOrderByCreatedAtDescIdDesc(5L, request)).thenThrow(IllegalStateException.class);
+        assertThrows(IllegalStateException.class, () -> service.history(5, 0, 20));
+        verify(medicines).existsById(5L);
+        verify(movements).findByMedicineIdOrderByCreatedAtDescIdDesc(5L, request);
+        verifyNoMoreInteractions(medicines, movements, entities, resolver, audit);
     }
 }

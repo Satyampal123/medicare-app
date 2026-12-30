@@ -64,7 +64,7 @@ All paths below include /admin. Require ADMIN for every operation. Admin resourc
 | POST /admin/medicines | categoryId, sku, name, manufacturer, pack, description, price, requiresPrescription | Active medicine with zero stock, 201 |
 | PATCH /admin/medicines/{id} | version and at least one editable field below | Locally verified in 3.7.3. Editing, activation and deactivation return 200 with the administrative medicine. |
 | POST /admin/medicines/{id}/adjustments | delta, reason, version | 201 with one movement and updated stock and version |
-| GET /admin/medicines/{id}/movements | page, size | Planned. Dated movement history with kind, delta, balance and reason |
+| GET /admin/medicines/{id}/movements | page, size | ADMIN history, newest first by createdAt then ID |
 | GET /admin/customers | q, active, page, size | Customer summaries with active and version |
 | GET /admin/customers/{id} | None | Customer summary with active, version and createdAt |
 | PATCH /admin/customers/{id} | active | Updated customer |
@@ -131,7 +131,17 @@ HTTP 201 returns a snapshot with a generated movement ID, persisted UTC timestam
 
 Use the shared problem envelope. Authentication and ADMIN authorization (401 UNAUTHORIZED, 403 FORBIDDEN) precede validation (415 UNSUPPORTED_MEDIA, 400 INVALID_INPUT). A missing medicine returns 404 RESOURCE_NOT_FOUND. A stale version returns 409 VERSION_CONFLICT before stock checks. Insufficient stock, overflow or exhausted version returns 409 RESOURCE_CONFLICT. Unexpected write or audit failure rolls back with 500 SERVER_ERROR.
 
-Replaying a committed request with its old version conflicts. There is no durable idempotency key. After an ambiguous network failure, verify the medicine ID, SKU, stock, version and available ledger or audit evidence before deciding whether another adjustment is necessary. Never automatically retry or substitute a newer version. Movement history remains pending.
+Replaying a committed request with its old version conflicts. There is no durable idempotency key. After an ambiguous network failure, verify the medicine ID, SKU, stock, version and available ledger or audit evidence before deciding whether another adjustment is necessary. Never automatically retry or substitute a newer version.
+
+### Administrator inventory history
+
+**GET /api/v1/admin/medicines/{id}/movements** requires ADMIN bearer authentication. The request has no body. For example, use `GET /api/v1/admin/medicines/4/movements?page=0&size=3`. The path accepts ASCII digits representing a positive signed int64. Zero and overflow return 400. Nonmatching path segments follow default denial.
+
+Optional `page` (default 0) and `size` (default 20, range 1–100) each accept one ASCII digit string within signed int32. Leading zeros are valid. Reject repeated keys even with identical values, empty values, signs, whitespace, decimal points, overflow and offsets above 2147483647. Ignore unknown keys including sort. After authorization, validate ID and pagination before checking existence. Errors use the shared envelope with 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 RESOURCE_NOT_FOUND for a missing medicine and 500 SERVER_ERROR.
+
+HTTP 200 returns `{items, page, size, totalElements, totalPages}`. Page, size and totalPages are int32. Total elements is int64. Empty histories have empty items and zero totals. Pages beyond the end retain the requested page, size and matching totals. Each item contains exactly id, medicineId and actorId (int64), kind and reason (strings), delta and balance (signed int32 packs and nonnegative resulting packs respectively) and createdAt (persisted UTC ISO 8601 timestamp with up to microsecond precision). V4 supports ADJUSTMENT. Return stored balances even for opening stock predating the ledger.
+
+Include inactive medicines and categories. Order by createdAt descending then ID descending. Each read uses one snapshot. New inserts between requests can shift offset pages and repeat records. Refresh from page zero to see the latest entries. No movement, stock, version or audit changes occur.
 
 **PATCH /api/v1/admin/medicines/{id}** requires ADMIN, a positive signed int64 path ID and one application/json object. Send the current `version` as a JSON integer from 0 through 9223372036854775807 and at least one of `categoryId`, `name`, `manufacturer`, `pack`, `description`, `price`, `requiresPrescription` and `active`. Supplied fields follow the POST limits and types above. Activity is a JSON boolean. Reject nulls, duplicate keys, trailing content, coercion and all other properties, including SKU, stock, images, timestamps and actor or audit data.
 

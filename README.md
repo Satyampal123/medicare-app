@@ -2,9 +2,9 @@
 
 MediCare is a planned online pharmacy storefront with a customer shopping journey and an administrator workspace for catalog, inventory, prescriptions and fulfillment. Tata 1mg informs the shopping experience. MediCare will use original branding, assets and layouts.
 
-**Status** — Phase 3 (Catalog) is in progress. Phase 3.7.3 was published at `c98608e`. Local Phase 3.8.1 adds ADMIN stock adjustments. Isolated verification passed. The user accepted local development on 30 December 2026. Commit and publication are pending. See the tracker for evidence limits and the unresolved historical discrepancy.
+**Status** — All 11/11 Phase 3 (Catalog) APIs are implemented locally. Formal phase closure is pending. PR #4 merged medicine creation and editing into main at `1ecaf00`. Phase 3.8.1 stock adjustments were accepted and published on the feature branch at `99ca964`. The user accepted Phase 3.8.2 administrator movement history on 30 December 2026. Commit and publication are pending. Phase 3.8.3 requires separate approval. See the [tracker](docs/09-progress-tracker.md) for evidence limits and the unresolved historical discrepancy.
 
-**Provisional API coverage** — The working tree implements 15/41 operations (36.6%), leaving 26. Published `feature-SatyamPal` at `c98608e` has 14/41. Published `main` at `a123e70` last verified at 12/41. These figures measure API coverage only. Overall project completion also depends on the UI and remaining workflows. See the [progress tracker](docs/09-progress-tracker.md).
+**API coverage** — The local Phase 3.8.2 working tree covers 16/36 documented operations (44.4%) and 16/41 provisionally (39.0%). Published `feature-SatyamPal` at `99ca964` covers 15/36 (41.7%) and 15/41 (36.6%). Published main (`origin/main` at `1ecaf00`) covers 14/36 (38.9%) and 14/41 (34.1%). Local `main` remains at `a123e70` with 12 operations. The contract lists 36 distinct method and path pairs. Five additional contracts could not be established, so 41 remains provisional. These figures describe API coverage only.
 
 | Location | Intended contents |
 |---|---|

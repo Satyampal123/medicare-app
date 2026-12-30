@@ -61,7 +61,7 @@ class OpenApiIntegrationTest {
                 "/api/v1/admin/me", "/api/v1/auth/logout", "/api/v1/categories", "/api/v1/medicines",
                 "/api/v1/medicines/{id}", "/api/v1/admin/categories", "/api/v1/admin/categories/{id}",
                 "/api/v1/admin/medicines", "/api/v1/admin/medicines/{id}",
-                "/api/v1/admin/medicines/{id}/adjustments"),
+                "/api/v1/admin/medicines/{id}/adjustments", "/api/v1/admin/medicines/{id}/movements"),
                 paths.propertyNames());
         assertTrue(spec.path("security").isEmpty());
         for (String path : paths.propertyNames()) {
@@ -85,14 +85,14 @@ class OpenApiIntegrationTest {
     }
 
     @Test
-    void documentsInventoryAdjustmentOnly() throws Exception {
+    void documentsInventoryAdjustment() throws Exception {
         var spec = json.readTree(get("/v3/api-docs", 200));
         var paths = spec.get("paths");
         var counts = new java.util.HashMap<String, Integer>();
         for (String path : paths.propertyNames()) {
             paths.get(path).propertyNames().forEach(method -> counts.merge(method, 1, Integer::sum));
         }
-        assertEquals(java.util.Map.of("get", 7, "post", 6, "patch", 2), counts);
+        assertEquals(java.util.Map.of("get", 8, "post", 6, "patch", 2), counts);
         var post = paths.get("/api/v1/admin/medicines/{id}/adjustments").get("post");
         assertTrue(post.at("/security/0/bearerAuth").isArray());
         assertEquals("id", post.at("/parameters/0/name").asString());
@@ -364,5 +364,39 @@ class OpenApiIntegrationTest {
         get("/api/v1/auth/me", 401);
         get("/api/v1/admin/me", 401);
         get("/api/v1/unmapped", 401);
+    }
+
+    @Test
+    void documentsAdminMovementHistory() throws Exception {
+        var spec = json.readTree(get("/v3/api-docs", 200));
+        var path = spec.get("paths").get("/api/v1/admin/medicines/{id}/movements");
+        assertEquals(Set.of("get"), path.propertyNames());
+        var op = path.get("get");
+        assertTrue(op.at("/security/0/bearerAuth").isArray());
+        assertFalse(op.has("requestBody"));
+        var params = new java.util.HashMap<String, JsonNode>();
+        assertEquals(3, op.get("parameters").size());
+        for (var param : op.get("parameters")) params.put(param.get("name").asString(), param);
+        assertEquals(Set.of("id", "page", "size"), params.keySet());
+        var id = params.get("id");
+        assertTrue(id.get("required").asBoolean());
+        assertEquals("path", id.get("in").asString());
+        assertEquals("int64", id.at("/schema/format").asString());
+        assertEquals(1, id.at("/schema/minimum").asInt());
+        for (String name : Set.of("page", "size")) {
+            var p = params.get(name);
+            assertEquals("query", p.get("in").asString());
+            assertEquals(name.equals("page") ? 0 : 20, p.get("schema").get("default").asInt());
+            assertEquals(name.equals("page") ? 0 : 1, p.get("schema").get("minimum").asInt());
+        }
+        assertEquals(100, params.get("size").at("/schema/maximum").asInt());
+        assertEquals(Set.of("200","400","401","403","404","500"), op.get("responses").propertyNames());
+        var ref = op.at("/responses/200/content").iterator().next().at("/schema/$ref").asString();
+        var page = spec.at(ref.substring(1)).get("properties");
+        assertEquals(Set.of("items", "page", "size", "totalElements", "totalPages"), page.propertyNames());
+        assertEquals("#/components/schemas/AdminInventoryMovement", page.at("/items/items/$ref").asString());
+        var fields = spec.at("/components/schemas/AdminInventoryMovement/properties");
+        assertEquals(Set.of("id","medicineId","kind","delta","balance","reason","actorId","createdAt"), fields.propertyNames());
+        assertEquals("date-time", fields.at("/createdAt/format").asString());
     }
 }

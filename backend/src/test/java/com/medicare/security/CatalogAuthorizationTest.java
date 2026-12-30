@@ -53,7 +53,7 @@ class CatalogAuthorizationTest {
         @RequestMapping({"/categories", "/medicines", "/medicines/", "/medicines/{id}",
             "/medicines/{id}/", "/medicines/{id}/{extra}", "/admin/categories",
             "/admin/categories/{id}",
-            "/admin/medicines/{id}/movements", "/admin/unlisted",
+            "/admin/unlisted",
             "/categories/", "/categories/{id}", "/medicines-extra", "/Medicines",
             "/admin/categories/", "/admin/medicines/", "/admin/medicines/{id}/",
             "/admin/medicines/{id}/adjustments/", "/admin/medicines/{id}/movements/",
@@ -131,20 +131,36 @@ class CatalogAuthorizationTest {
         }
     }
 
-    @ParameterizedTest
-    @CsvSource({
-        "GET, admin/medicines",
-        "GET, admin/medicines/123/movements"
-    })
-    void adminOnly(String method, String path) throws Exception {
-        check(method, path, null, 401);
-        check(method, path, "invalid", 401);
-        check(method, path, customer, 403);
-        boolean listing = method.equals("GET") && path.split("\\?")[0].equals("admin/medicines");
-        check(method, path, admin, listing ? 200 : 204);
-        if (method.equals("POST") || method.equals("PATCH")) {
-            checkWithBody(method, path, 204);
+    @Test
+    void adminListingRequiresAdministrator() throws Exception {
+        adminOnly("admin/medicines");
+    }
+
+    @Test
+    void realHistoryRequiresAdministratorBeforeValidation() throws Exception {
+        var category = categories.saveAndFlush(new Category("History " + UUID.randomUUID()));
+        var medicine = medicines.saveAndFlush(sample(category));
+        String route = "admin/medicines/" + medicine.id() + "/movements";
+        adminOnly(route);
+        check("GET", route + "?size=101", null, 401);
+        check("GET", route + "?size=101", customer, 403);
+        for (String method : List.of("PUT", "PATCH", "DELETE", "OPTIONS")) {
+            deniedByDefault(method, route);
         }
+        for (String invalid : List.of("-1", "1.5")) {
+            deniedByDefault("GET", "admin/medicines/" + invalid + "/movements");
+        }
+        deniedByDefault("GET", "medicines/" + medicine.id() + "/movements");
+        var head = http.send(request(route).header("Authorization", "Bearer " + admin)
+                .method("HEAD", HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.discarding());
+        assertEquals(403, head.statusCode());
+    }
+
+    private void adminOnly(String path) throws Exception {
+        check("GET", path, null, 401);
+        check("GET", path, "invalid", 401);
+        check("GET", path, customer, 403);
+        check("GET", path, admin, 200);
     }
 
     @Test
@@ -299,7 +315,7 @@ class CatalogAuthorizationTest {
         check("GET", filtered, admin, 200);
         check("GET", filtered, "invalid", 401);
         publicRead("medicines/" + medicineId + "?role=ADMIN");
-        adminOnly("GET", "admin/medicines?page=1");
+        adminOnly("admin/medicines?page=1");
         deniedByDefault("GET", "medicines/abc?id=123");
         deniedByDefault("POST", "admin/medicines/123/movements?_method=GET");
     }

@@ -12,6 +12,8 @@ import com.medicare.inventory.api.AdminInventoryDtos.Movement;
 import com.medicare.inventory.api.AdminInventoryDtos.Response;
 import com.medicare.inventory.domain.InventoryMovement;
 import com.medicare.inventory.persistence.InventoryMovementRepository;
+import com.medicare.common.api.PageResponse;
+import org.springframework.data.domain.PageRequest;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import org.springframework.stereotype.Service;
@@ -33,6 +35,17 @@ public class AdminInventoryService {
         this.resolver = resolver;
         this.entities = entities;
         this.audit = audit;
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public PageResponse<Movement> history(long medicineId, int page, int size) {
+        if (!medicines.existsById(medicineId)) {
+            throw new ApiException(ApiErrorCode.RESOURCE_NOT_FOUND);
+        }
+        var result = movements.findByMedicineIdOrderByCreatedAtDescIdDesc(medicineId, PageRequest.of(page, size));
+        var identifiers = entities.getEntityManagerFactory().getPersistenceUnitUtil();
+        return PageResponse.from(result.map(row -> new Movement(row.id(), medicineId, row.kind(),
+                row.delta(), row.balance(), row.reason(), (Long) identifiers.getIdentifier(row.actor()), row.createdAt())));
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
