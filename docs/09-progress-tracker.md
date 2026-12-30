@@ -1,8 +1,8 @@
 # 09 · Progress tracker
 
-**Status on 30 December 2026** — Phase 3.7.1 was verified in commit `8b59757` and merged through PR #2 at `a123e70`. PR #4 merged search regression coverage (`c4df5ac`), medicine creation (`fb74bbe`) and medicine editing and activation (`c98608e`) into main at `1ecaf00`. Phase 3.7.2 brings the implemented API count from 12 to 13. Implementation, functional verification and production and test source reviews are complete. The user confirmed 18/18 manual and 9/9 database checks. JAR integrity passed. Focused verification passed 193/193. Full regression and independent packaging each passed 606/606. The user accepted the retained Maven logs and partial Surefire XML evidence. Phase 3.7.2 was committed and pushed to `feature-SatyamPal` at `fb74bbe`. Phase 3.7.3 was published at `c98608e`. Phase 3.8.1 was accepted and published on `feature-SatyamPal` at `99ca964`. The user accepted Phase 3.8.2 development. Commit and publication remain pending. All 11/11 Phase 3 APIs are implemented locally. Formal Phase 3 closure is pending.
+**30 December 2026** — **Phase 3 backend APIs complete, verified, accepted and published.** The user formally accepted all 11/11 (100%) Catalog and Inventory operations published to GitHub main. Full regression and independent packaging each passed 797/797 tests across 48 suites.
 
-**API coverage** — The local Phase 3.8.2 working tree covers 16/36 documented operations (44.4%) and 16/41 provisionally (39.0%). Published `feature-SatyamPal` at `99ca964` covers 15/36 (41.7%) and 15/41 (36.6%). Published main (`origin/main` at `1ecaf00`) covers 14/36 (38.9%) and 14/41 (34.1%). Local `main` remains at `a123e70` with 12 operations. The contract lists 36 distinct method and path pairs. Five additional contracts could not be established, so 41 remains provisional. Local remaining operations are 20 documented or 25 provisional. A4 customer administration is documented but its roadmap phase is still unassigned.
+**API coverage** — Local `main` and GitHub `main` (both `6ddf3b2`) and published `feature-SatyamPal` (`6b30c05`) each cover 16/36 documented operations (44.4%), leaving 20. The historical provisional count is 16/41 (39.0%), leaving 25 including five undefined operations. These percentages measure API coverage only.
 
 | Phase | Status | Evidence or next action |
 |---|---|---|
@@ -26,14 +26,45 @@
 | 3.7.1 · Admin medicine listing | Verified | Read-only GET with six optional parameters, exact stock and version, private image storage and shared search predicates. |
 | 3.7.2 · Admin medicine creation | Merged via PR #4 (`fb74bbe`) | ADMIN-only POST with strict input, category locking, global SKU uniqueness, zero stock and atomic audit. |
 | 3.7.3 · Admin medicine editing, activation and deactivation | Merged via PR #4 | Feature commit `c98608e`. |
-| 3.8.1 · Administrator stock adjustments | Accepted and published | Feature branch `99ca964`. Historical discrepancy unresolved. |
-| 3.8.2 · Inventory movement history | Development accepted by user | Local implementation complete. Commit and publication pending. |
-| Remaining Catalog features | Formal closure pending | Angular catalog screens and end-to-end workflows remain pending. Phase 3.8.3 requires separate approval. |
-| 4 · Cart | Not started | C4 |
-| 5 · Files | Not started | C5 |
+| 3.8.1 · Administrator stock adjustments | Accepted and published | PR #5 included `99ca964`. Historical discrepancy unresolved. |
+| 3.8.2 · Inventory movement history | Accepted and published | PR #5 included `6b30c05`. |
+| 3.8.3 · Backend reconciliation | Complete | Angular customer catalog and administrative catalog and inventory screens, end-to-end workflow acceptance and production release readiness remain pending. |
+| 4 · Shopping Cart | Assigned to Ankur | C4 |
+| 5 · Prescription Management | Preliminary handover assessed | C5. Separate approvals required for detailed planning and implementation. |
 | 6 · Placement and review | Not started | C6, A5 |
 | 7 · Fulfillment | Not started | C7, A6–A7 |
 | 8 · Release readiness | Not started | [Release gates](07-security-rules.md) |
+
+## Phase 3.8.3 backend acceptance · 30 December 2026
+
+The user accepted the existing automated, isolated and user-confirmed evidence. The overlapping runs below count separately. Documentation closure involved no new tests or runtime checks. Earlier entries retain the status at the time of each observation.
+
+| Accepted Phase 3.8.2 evidence | Result |
+|---|---|
+| Unit, focused, concurrency and history | 78/78 unit, 564/564 focused, 49/49 concurrency and history |
+| Full regression and independent packaging | Each 797/797 across 48 suites |
+| Isolated application API status checks | 43/43 |
+| OpenAPI and Swagger | 16 operations documented and 16 rendered |
+| Packaged source integrity | 111/111 |
+| Development Postman | 15/15 user-confirmed |
+
+### Limitations retained after acceptance
+
+- L01 — Medicine ID 3 was reported at version 7 and later observed at version 0. The discrepancy remains unresolved.
+- L02 — The cause of the historical database divergence remains unknown.
+- L03 — Raw historical Postman responses are unavailable.
+- L04 — Historical medicine, ledger and audit grids are incomplete. Selected fixtures cannot establish database-wide absence of writes.
+- L05 — The complete Phase 3.8.2 pre-test audit grid is missing.
+- L06 — The running development JAR’s absolute path was not independently verified.
+- L07 — Four isolated authentication calls deliberately retained status only, excluding bodies.
+- L08 — Some early milestones rely partly on tracker records.
+- L09 — The user explicitly accepted the missing Phase 3.6.3 manual verification evidence.
+- L10 — The independent review ZIP excluded raw Surefire XML and the JAR binary.
+- L11 — Concurrent changes can shift offset pagination between requests.
+- L12 — Durable inventory adjustment idempotency remains deferred.
+- L13 — Production-scale performance verification remains pending.
+- L14 — Five operations in the provisional denominator of 41 remain undefined.
+- L15 — A4 customer administration still lacks an approved roadmap phase.
 
 ## Phase 3.8.2 development acceptance · 30 December 2026
 
@@ -337,5 +368,8 @@ The remaining work in each entry reflects the status on that date. See the miles
 | 2026-12-30 | Phase 3.8.2 movement history | Local implementation and isolated verification complete. | Await development acceptance, commit and publication. |
 | 2026-12-30 | PR #4 baseline correction | Verified `origin/main` at `1ecaf002b67eec840f800dddd47f70348ff64ebf` with 14 operations. The earlier 12-operation baseline at `a123e70` still describes local `main`. | Feature HEAD remains at 15 operations. The isolated 16-operation build includes the unpublished history GET. |
 | 2026-12-30 | Phase 3.8.2 development accepted | User confirmed 15/15 Postman checks. Inspected medicine state, movement rows and audit counts showed no observed changes. | Commit and publication pending. Formal Phase 3 closure awaits separate approval. |
+| 2026-12-30 | Phase 3.8.2 publication | Movement history followed stock adjustments (`99ca964`) on `feature-SatyamPal`. Published feature HEAD was `6b30c05`. | PR #5 merged both into main at `6ddf3b2` (first parent `1ecaf00`, second parent `6b30c05`). |
+| 2026-12-30 | Phase 3.8.3 read-only reconciliation | Verified both inventory commits as ancestors of published main and identical feature and main trees before documentation closure. | The user formally accepted the backend with L01–L15 retained. |
+| 2026-12-30 | Main synchronization and documentation | Local main advanced by fast-forward only from `a123e70` to `6ddf3b2`, ahead/behind 0/0 against `origin/main`. | Created `docs/phase-3-backend-closure` from synchronized main for review. |
 
 For each subsequent change record date, phase, affected features, checks and results, open issues and next action. Mark Verified only with evidence against the [phase exit criteria](08-development-phases.md).
