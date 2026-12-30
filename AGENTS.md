@@ -4,7 +4,13 @@ Read this file first for every task. Check the [tracker](docs/09-progress-tracke
 
 ## Current boundary
 
-Phase 3.8.2 implements ADMIN-only `GET /api/v1/admin/medicines/{id}/movements` locally. Keep a read-only repeatable-read snapshot, newest first by timestamp then ID. Preserve inactive records and stored balances. Never lock for writes or audit this read. Isolated verification passed. Development acceptance, publication and any later work require separate approval.
+**Phase 3 backend APIs complete, verified, accepted and published.** The user formally accepted all 11/11 (100%) Catalog and Inventory operations published to GitHub main. Full regression and independent packaging each passed 797/797 tests across 48 suites.
+
+Angular customer catalog and administrative catalog and inventory screens, end-to-end workflow acceptance and production release readiness remain pending. Ankur owns Phase 4 Shopping Cart. The user intends to work next on Phase 5 Prescription Management. Detailed planning and implementation each require separate approval.
+
+Phase 3.8.3 reconciliation is complete. PR #5 merged stock adjustments (`99ca964`) and movement history (`6b30c05`) into main at `6ddf3b2`.
+
+Phase 3.8.2 provides ADMIN-only `GET /api/v1/admin/medicines/{id}/movements`. Keep a read-only repeatable-read snapshot, newest first by timestamp then ID. Preserve inactive records and stored balances. Never lock for writes or audit this read.
 
 Phase 3.8.1 was published on `feature-SatyamPal` at `99ca964` with ADMIN-only `POST /api/v1/admin/medicines/{id}/adjustments`. Lock the medicine, check version and validate signed whole-pack changes with widened arithmetic. Keep stock in 0–2147483647. Allow both directions regardless of medicine or category activity. Commit stock, one ADJUSTMENT movement and the corresponding stock audit together. Preserve the ledger and never retry automatically. See the tracker for verification status.
 
@@ -14,7 +20,7 @@ Phase 3.7.2 implemented ADMIN-only `POST /api/v1/admin/medicines` on 29 December
 
 Phase 3.7.1 verified ADMIN-only `GET /api/v1/admin/medicines` on 28 December 2026. Include both activity states and inactive categories by default. Support only `q`, `categoryId`, `active`, `lowStock`, `page` and `size`. Keep image keys private and image URLs null. Share literal search, category matching and conditional fetches through `MedicineSpecifications`. Keep the public active-only restriction explicit. Admin listing must never write data or audit events.
 
-As of 28 December 2026, Phases 3.6.1–3.6.3 verified ADMIN-only category listing, creation and PATCH updates. Keep listings read-only. Category creation and edits must commit or roll back with their corresponding audit events. Phase 3.6 and Phase 3 (Catalog) remain in progress. See the [tracker](docs/09-progress-tracker.md) for regression evidence and remaining work.
+As of 28 December 2026, Phases 3.6.1–3.6.3 verified ADMIN-only category listing, creation and PATCH updates. Keep listings read-only. Category creation and edits must commit or roll back with their corresponding audit events. See the [tracker](docs/09-progress-tracker.md) for regression evidence and remaining work.
 
 Preserve the expected-version check and category write lock for deactivation. Medicine creation, activation and reassignment must lock and recheck the target category before establishing an active reference. Lock existing medicines before categories when both are needed. See [architecture](docs/02-architecture.md).
 

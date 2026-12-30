@@ -2,9 +2,11 @@
 
 MediCare is a planned online pharmacy storefront with a customer shopping journey and an administrator workspace for catalog, inventory, prescriptions and fulfillment. Tata 1mg informs the shopping experience. MediCare will use original branding, assets and layouts.
 
-**Status** — All 11/11 Phase 3 (Catalog) APIs are implemented locally. Formal phase closure is pending. PR #4 merged medicine creation and editing into main at `1ecaf00`. Phase 3.8.1 stock adjustments were accepted and published on the feature branch at `99ca964`. The user accepted Phase 3.8.2 administrator movement history on 30 December 2026. Commit and publication are pending. Phase 3.8.3 requires separate approval. See the [tracker](docs/09-progress-tracker.md) for evidence limits and the unresolved historical discrepancy.
+**Phase 3 backend APIs complete, verified, accepted and published.** The user formally accepted all 11/11 (100%) Catalog and Inventory operations published to GitHub main. Full regression and independent packaging each passed 797/797 tests across 48 suites.
 
-**API coverage** — The local Phase 3.8.2 working tree covers 16/36 documented operations (44.4%) and 16/41 provisionally (39.0%). Published `feature-SatyamPal` at `99ca964` covers 15/36 (41.7%) and 15/41 (36.6%). Published main (`origin/main` at `1ecaf00`) covers 14/36 (38.9%) and 14/41 (34.1%). Local `main` remains at `a123e70` with 12 operations. The contract lists 36 distinct method and path pairs. Five additional contracts could not be established, so 41 remains provisional. These figures describe API coverage only.
+PR #5 merged both inventory APIs into main. Local main is synchronized. Angular customer catalog and administrative catalog and inventory screens, end-to-end workflow acceptance and production release readiness remain pending. See the [tracker](docs/09-progress-tracker.md) for evidence and limitations.
+
+**API coverage** — Local `main` and GitHub `main` (both `6ddf3b2`) and published `feature-SatyamPal` (`6b30c05`) each cover 16/36 documented operations (44.4%), leaving 20. The historical provisional count is 16/41 (39.0%), leaving 25 including five undefined operations. These percentages measure API coverage only.
 
 | Location | Intended contents |
 |---|---|
