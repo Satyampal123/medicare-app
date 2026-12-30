@@ -24,6 +24,8 @@ After validation, flush a real change once. In the same transaction write at mos
 
 Before a manual medicine edit, verify the intended fixture ID and SKU against the admin listing. A matching version alone cannot identify the intended fixture. For an approved correction, use the existing PATCH endpoint with the current version and preserve prior versions and audit events. Correlate the corrective events with the response request ID.
 
+Only ADMIN may POST a stock adjustment. At READ COMMITTED lock the medicine for writing, check the expected version and validate the resulting balance using widened arithmetic. A pure adjustment needs no category lock. Resolve the current administrator on the server. Flush the stock change, append and flush one immutable ADJUSTMENT movement, then write STOCK_INCREASED or STOCK_DECREASED against the medicine with the same administrator and the server request UUID. All three writes commit or roll back together. Keep reasons in the ledger and out of audit payloads and logs. Never rewrite movements or automatically retry adjustments. Confirm both ID and SKU before every manual adjustment.
+
 Validate request lengths, numeric bounds and allowed fields. Use parameterized persistence queries. Render strings as text, avoid unsafe HTML and restrict image origins. Apply a restrictive Content Security Policy, frame protection, nosniff, HSTS on production HTTPS and no-store on private responses. Limit request sizes at proxy and application.
 
 ## Prescription handling

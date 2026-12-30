@@ -53,7 +53,7 @@ class CatalogAuthorizationTest {
         @RequestMapping({"/categories", "/medicines", "/medicines/", "/medicines/{id}",
             "/medicines/{id}/", "/medicines/{id}/{extra}", "/admin/categories",
             "/admin/categories/{id}",
-            "/admin/medicines/{id}/adjustments", "/admin/medicines/{id}/movements", "/admin/unlisted",
+            "/admin/medicines/{id}/movements", "/admin/unlisted",
             "/categories/", "/categories/{id}", "/medicines-extra", "/Medicines",
             "/admin/categories/", "/admin/medicines/", "/admin/medicines/{id}/",
             "/admin/medicines/{id}/adjustments/", "/admin/medicines/{id}/movements/",
@@ -134,7 +134,7 @@ class CatalogAuthorizationTest {
     @ParameterizedTest
     @CsvSource({
         "GET, admin/medicines",
-        "POST, admin/medicines/123/adjustments", "GET, admin/medicines/123/movements"
+        "GET, admin/medicines/123/movements"
     })
     void adminOnly(String method, String path) throws Exception {
         check(method, path, null, 401);
@@ -145,6 +145,27 @@ class CatalogAuthorizationTest {
         if (method.equals("POST") || method.equals("PATCH")) {
             checkWithBody(method, path, 204);
         }
+    }
+
+    @Test
+    void adjustmentRequiresAdministratorBeforeParsing() throws Exception {
+        var category = categories.saveAndFlush(new Category("Inventory " + UUID.randomUUID()));
+        var medicine = medicines.saveAndFlush(sample(category));
+        String path = "admin/medicines/" + medicine.id() + "/adjustments";
+        String body = json.writeValueAsString(Map.of("version", 0, "delta", 8, "reason", "Count"));
+        for (String input : List.of(body, "{", "{\"role\":\"ADMIN\"}")) {
+            check("POST", path, null, 401, input);
+            check("POST", path, "invalid", 401, input);
+            check("POST", path, customer, 403, input);
+        }
+        assertEquals(0, medicines.findById(medicine.id()).orElseThrow().stock());
+        var response = http.send(request(path).header("Authorization", "Bearer " + admin)
+                .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body)).build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(201, response.statusCode());
+        assertTrue(response.headers().allValues("X-Catalog-Probe").isEmpty());
+        assertEquals(8, medicines.findById(medicine.id()).orElseThrow().stock());
+        assertEquals(medicine.id().longValue(), json.readTree(response.body()).at("/movement/medicineId").asLong());
     }
 
     @Test

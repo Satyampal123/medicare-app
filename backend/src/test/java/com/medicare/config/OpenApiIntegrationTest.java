@@ -60,11 +60,12 @@ class OpenApiIntegrationTest {
         assertEquals(Set.of("/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/me",
                 "/api/v1/admin/me", "/api/v1/auth/logout", "/api/v1/categories", "/api/v1/medicines",
                 "/api/v1/medicines/{id}", "/api/v1/admin/categories", "/api/v1/admin/categories/{id}",
-                "/api/v1/admin/medicines", "/api/v1/admin/medicines/{id}"),
+                "/api/v1/admin/medicines", "/api/v1/admin/medicines/{id}",
+                "/api/v1/admin/medicines/{id}/adjustments"),
                 paths.propertyNames());
         assertTrue(spec.path("security").isEmpty());
         for (String path : paths.propertyNames()) {
-            String method = path.matches(".*/(register|login|logout)") ? "post" : "get";
+            String method = path.matches(".*/(register|login|logout|adjustments)") ? "post" : "get";
             if (path.startsWith("/api/v1/admin/") && path.endsWith("/{id}")) method = "patch";
             var operation = paths.get(path).get(method);
             if (path.startsWith("/api/v1/admin/categories") || path.startsWith("/api/v1/admin/medicines")) {
@@ -81,6 +82,58 @@ class OpenApiIntegrationTest {
         assertFalse(paths.get("/api/v1/auth/me").at("/get/responses/403").isObject());
         assertTrue(paths.get("/api/v1/auth/register").at("/post/responses/201").isObject());
         assertTrue(paths.get("/api/v1/auth/logout").at("/post/responses/204").isObject());
+    }
+
+    @Test
+    void documentsInventoryAdjustmentOnly() throws Exception {
+        var spec = json.readTree(get("/v3/api-docs", 200));
+        var paths = spec.get("paths");
+        var counts = new java.util.HashMap<String, Integer>();
+        for (String path : paths.propertyNames()) {
+            paths.get(path).propertyNames().forEach(method -> counts.merge(method, 1, Integer::sum));
+        }
+        assertEquals(java.util.Map.of("get", 7, "post", 6, "patch", 2), counts);
+        var post = paths.get("/api/v1/admin/medicines/{id}/adjustments").get("post");
+        assertTrue(post.at("/security/0/bearerAuth").isArray());
+        assertEquals("id", post.at("/parameters/0/name").asString());
+        assertEquals("int64", post.at("/parameters/0/schema/format").asString());
+        assertEquals(1, post.at("/parameters/0/schema/minimum").asInt());
+        assertTrue(post.at("/requestBody/required").asBoolean());
+        assertEquals("#/components/schemas/AdminInventoryAdjustment",
+                post.at("/requestBody/content/application~1json/schema/$ref").asString());
+        var schema = spec.at("/components/schemas/AdminInventoryAdjustment");
+        var fields = Set.of("version", "delta", "reason");
+        assertEquals(fields, schema.get("properties").propertyNames());
+        var required = new java.util.HashSet<String>();
+        schema.get("required").forEach(node -> required.add(node.asString()));
+        assertEquals(fields, required);
+        assertFalse(schema.get("additionalProperties").asBoolean());
+        assertEquals("int64", schema.at("/properties/version/format").asString());
+        assertEquals(0, schema.at("/properties/version/minimum").asLong());
+        var delta = schema.at("/properties/delta");
+        assertEquals("int32", delta.get("format").asString());
+        assertEquals(Integer.MIN_VALUE, delta.get("minimum").asInt());
+        assertEquals(Integer.MAX_VALUE, delta.get("maximum").asInt());
+        var zero = delta.get("not");
+        if (zero.has("$ref")) zero = spec.at(zero.get("$ref").asString().substring(1));
+        assertEquals(0, zero.get("minimum").asInt());
+        assertEquals(0, zero.get("maximum").asInt());
+        assertEquals(1, schema.at("/properties/reason/minLength").asInt());
+        assertEquals(300, schema.at("/properties/reason/maxLength").asInt());
+        assertEquals("#/components/schemas/AdminInventoryAdjustmentResponse",
+                post.at("/responses/201/content/application~1json/schema/$ref").asString());
+        var response = spec.at("/components/schemas/AdminInventoryAdjustmentResponse/properties");
+        assertEquals(Set.of("movement", "stock", "version"), response.propertyNames());
+        assertEquals("#/components/schemas/AdminInventoryMovement", response.at("/movement/$ref").asString());
+        assertEquals(Set.of("id","medicineId","kind","delta","balance","reason","actorId","createdAt"),
+                spec.at("/components/schemas/AdminInventoryMovement/properties").propertyNames());
+        for (String code : Set.of("201","400","401","403","404","409","415","500")) {
+            var status = post.get("responses").get(code);
+            assertTrue(status.at("/headers/X-Request-ID").isObject());
+            if (!code.equals("201")) assertEquals("#/components/schemas/Problem",
+                    status.at("/content/application~1json/schema/$ref").asString());
+        }
+        assertTrue(post.at("/responses/401/headers/WWW-Authenticate").isObject());
     }
 
     @Test

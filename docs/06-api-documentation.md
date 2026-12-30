@@ -63,8 +63,8 @@ All paths below include /admin. Require ADMIN for every operation. Admin resourc
 | GET /admin/medicines | q, categoryId, active, lowStock, page, size | Verified in 3.7.1. Read-only administrative page including stock and activity. |
 | POST /admin/medicines | categoryId, sku, name, manufacturer, pack, description, price, requiresPrescription | Active medicine with zero stock, 201 |
 | PATCH /admin/medicines/{id} | version and at least one editable field below | Locally verified in 3.7.3. Editing, activation and deactivation return 200 with the administrative medicine. |
-| POST /admin/medicines/{id}/adjustments | delta, reason, version | Movement and updated stock/version, 201 |
-| GET /admin/medicines/{id}/movements | page, size | Dated movement history with kind, delta, balance and reason |
+| POST /admin/medicines/{id}/adjustments | delta, reason, version | 201 with one movement and updated stock and version |
+| GET /admin/medicines/{id}/movements | page, size | Planned. Dated movement history with kind, delta, balance and reason |
 | GET /admin/customers | q, active, page, size | Customer summaries with active and version |
 | GET /admin/customers/{id} | None | Customer summary with active, version and createdAt |
 | PATCH /admin/customers/{id} | active | Updated customer |
@@ -101,6 +101,37 @@ All paths below include /admin. Require ADMIN for every operation. Admin resourc
 HTTP 201 returns one 14-field admin medicine object as defined for the listing below, with the generated ID, locked category name, active true, stock 0, version 0 and imageUrl null. Headers include `Location: /api/v1/medicines/{id}` and the server-generated `X-Request-ID`. The medicine and one MEDICINE_CREATED audit event commit together. No inventory movement is created. Public detail reports inStock false.
 
 Errors use the shared problem body. Invalid input returns 400 `INVALID_INPUT`, missing or invalid authentication 401 `UNAUTHORIZED`, CUSTOMER 403 `FORBIDDEN`, missing category 404 `RESOURCE_NOT_FOUND`, inactive category or duplicate SKU 409 `RESOURCE_CONFLICT`, unsupported content type 415 `UNSUPPORTED_MEDIA` and unexpected persistence or audit failures 500 `SERVER_ERROR`.
+
+**POST /api/v1/admin/medicines/{id}/adjustments** requires ADMIN, a positive signed int64 medicine ID and one application/json object with exactly three fields.
+
+```json
+{"version":0,"delta":100,"reason":"Initial inventory received"}
+```
+
+- `version` is the current medicine version, a JSON integer from 0 through 9223372036854775807.
+- `delta` is a nonzero signed int32 JSON integer in whole packs. Positive adds, negative removes. The cart limit does not apply.
+- `reason` is a UTF-8 encodable string of 1–300 Unicode code points after Java `strip()`. Preserve case, punctuation and internal spacing. Reject malformed Unicode.
+- Reject missing, duplicate, unknown or null properties, trailing content, coercion, fractions and exponents. Never submit an actor, medicine ID, kind, balance or stock in the body.
+
+Use an adjustment for initial inventory and a new compensating adjustment for corrections. Both directions are allowed for active and inactive medicines, including those in inactive categories. Stock stays within 0–2147483647. Activity never changes automatically. Active medicines remain visible at zero with inStock false. Low stock means active with at most ten packs.
+
+HTTP 201 returns a snapshot with a generated movement ID, persisted UTC timestamp, trusted actor ID, resulting balance equal to stock, and the medicine version incremented once. The response includes X-Request-ID and no Location. Example values follow.
+
+```json
+{
+  "movement": {
+    "id": 101, "medicineId": 42, "kind": "ADJUSTMENT", "delta": 100,
+    "balance": 100, "reason": "Initial inventory received", "actorId": 7,
+    "createdAt": "2026-12-29T14:30:00.123456Z"
+  },
+  "stock": 100,
+  "version": 1
+}
+```
+
+Use the shared problem envelope. Authentication and ADMIN authorization (401 UNAUTHORIZED, 403 FORBIDDEN) precede validation (415 UNSUPPORTED_MEDIA, 400 INVALID_INPUT). A missing medicine returns 404 RESOURCE_NOT_FOUND. A stale version returns 409 VERSION_CONFLICT before stock checks. Insufficient stock, overflow or exhausted version returns 409 RESOURCE_CONFLICT. Unexpected write or audit failure rolls back with 500 SERVER_ERROR.
+
+Replaying a committed request with its old version conflicts. There is no durable idempotency key. After an ambiguous network failure, verify the medicine ID, SKU, stock, version and available ledger or audit evidence before deciding whether another adjustment is necessary. Never automatically retry or substitute a newer version. Movement history remains pending.
 
 **PATCH /api/v1/admin/medicines/{id}** requires ADMIN, a positive signed int64 path ID and one application/json object. Send the current `version` as a JSON integer from 0 through 9223372036854775807 and at least one of `categoryId`, `name`, `manufacturer`, `pack`, `description`, `price`, `requiresPrescription` and `active`. Supplied fields follow the POST limits and types above. Activity is a JSON boolean. Reject nulls, duplicate keys, trailing content, coercion and all other properties, including SKU, stock, images, timestamps and actor or audit data.
 

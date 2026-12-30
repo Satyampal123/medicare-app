@@ -135,6 +135,14 @@ public class Medicine {
         return trimmed;
     }
 
+    public void adjustStock(int delta) {
+        long balance = (long) stock + delta;
+        if (delta == 0 || balance < 0 || balance > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("Invalid stock adjustment");
+        }
+        stock = (int) balance;
+    }
+
     public void activate() { active = true; }
     public void deactivate() { active = false; }
 

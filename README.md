@@ -2,9 +2,9 @@
 
 MediCare is a planned online pharmacy storefront with a customer shopping journey and an administrator workspace for catalog, inventory, prescriptions and fulfillment. Tata 1mg informs the shopping experience. MediCare will use original branding, assets and layouts.
 
-**Status** — Phase 3 (Catalog) is in progress. Phase 3.7.3 adds ADMIN medicine editing, activation and deactivation. Local implementation, source reviews and accepted functional verification are complete. Commit, push and publication remain pending.
+**Status** — Phase 3 (Catalog) is in progress. Phase 3.7.3 was published at `c98608e`. Local Phase 3.8.1 adds ADMIN stock adjustments. Isolated verification passed. The user accepted local development on 30 December 2026. Commit and publication are pending. See the tracker for evidence limits and the unresolved historical discrepancy.
 
-**Provisional API coverage** — The working tree implements 14/41 operations (34.1%), leaving 27. Published `feature-SatyamPal` at `fb74bbe` has 13/41 until push. Published `main` at `a123e70` has 12/41. These figures measure API coverage only. Overall project completion also depends on the UI and remaining workflows. See the [progress tracker](docs/09-progress-tracker.md).
+**Provisional API coverage** — The working tree implements 15/41 operations (36.6%), leaving 26. Published `feature-SatyamPal` at `c98608e` has 14/41. Published `main` at `a123e70` last verified at 12/41. These figures measure API coverage only. Overall project completion also depends on the UI and remaining workflows. See the [progress tracker](docs/09-progress-tracker.md).
 
 | Location | Intended contents |
 |---|---|

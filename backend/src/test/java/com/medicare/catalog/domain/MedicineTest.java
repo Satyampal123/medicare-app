@@ -101,4 +101,45 @@ class MedicineTest {
         assertNull(item.imageKey());
         assertFalse(item.requiresPrescription());
     }
+
+    @Test
+    void adjustsWholePacksWithoutChangingOtherFields() {
+        var item = new Medicine(category, "SKU", "Name", "Lab", "Box", "Text", "private/test", BigDecimal.TEN, true);
+        item.deactivate();
+        item.adjustStock(5);
+        assertEquals(5, item.stock());
+        item.adjustStock(4);
+        assertEquals(9, item.stock());
+        item.adjustStock(-2);
+        assertEquals(7, item.stock());
+        item.adjustStock(-7);
+        assertEquals(0, item.stock());
+        assertFalse(item.active());
+        assertSame(category, item.category());
+        assertEquals("SKU", item.sku());
+        assertEquals("Name", item.name());
+        assertEquals("Lab", item.manufacturer());
+        assertEquals("Box", item.pack());
+        assertEquals("Text", item.description());
+        assertEquals("private/test", item.imageKey());
+        assertEquals(new BigDecimal("10.00"), item.price());
+        assertTrue(item.requiresPrescription());
+        assertEquals(0, item.version());
+        assertNull(item.createdAt());
+        assertNull(item.updatedAt());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, Integer.MIN_VALUE, 1, Integer.MAX_VALUE})
+    void invalidAdjustmentPreservesMaximumStock(int delta) {
+        var item = medicine(BigDecimal.ONE);
+        assertThrows(IllegalArgumentException.class, () -> item.adjustStock(-1));
+        assertEquals(0, item.stock());
+        item.adjustStock(Integer.MAX_VALUE);
+        assertThrows(IllegalArgumentException.class, () -> item.adjustStock(delta));
+        assertEquals(Integer.MAX_VALUE, item.stock());
+        item.adjustStock(-Integer.MAX_VALUE);
+        assertEquals(0, item.stock());
+        assertTrue(item.active());
+    }
 }
