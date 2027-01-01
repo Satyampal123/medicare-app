@@ -1,6 +1,6 @@
 # 06 · REST API contract
 
-Proposed base path /api/v1. Send JSON except multipart uploads and binary downloads. Use camelCase, numeric IDs, UTC ISO 8601 timestamps and decimal strings such as "80.00" for INR. Send `Authorization: Bearer <accessToken>` for protected calls. Only the authentication endpoints are implemented in Phase 2. Braces denote path parameters.
+Proposed base path /api/v1. Send JSON except multipart uploads and binary downloads. Use camelCase, numeric IDs, UTC ISO 8601 timestamps and decimal strings such as "80.00" for INR. Send `Authorization: Bearer <accessToken>` for protected calls. Phase 2 authentication and Phase 3 Catalog and Inventory APIs are implemented. Phase 4 Shopping Cart APIs are implemented and verified in the integration worktree, pending Git publication. Prescription, order and other future routes remain planned unless explicitly marked implemented. Braces denote path parameters.
 
 Lists return {items, page, size, totalElements, totalPages}. Default page 0, size 20, maximum 100. Use stable ID tie breaks. Catalog sorts by name, histories and queues newest first. All query fields are optional unless stated. Successful operations return 200 unless specified. Creation returns 201. Include Location when the new resource has a detail URL. Empty successes return 204.
 
@@ -35,9 +35,9 @@ Scope every lookup to the current customer.
 
 | Method and path | Input | Result |
 |---|---|---|
-| GET /cart | None | Current cart quote |
-| PUT /cart/items/{medicineId} | quantity (absolute), cartVersion | Add or replace line, return quote |
-| DELETE /cart/items/{medicineId} | Required cartVersion query | Remove line, return quote |
+| GET /cart | CUSTOMER bearer token; no body | Current cart quote, 200. Lazily provisions an empty cart when needed. |
+| PUT /cart/items/{medicineId} | CUSTOMER bearer token; quantity (absolute), cartVersion | Add or replace line, return updated quote, 200. |
+| DELETE /cart/items/{medicineId} | CUSTOMER bearer token; required cartVersion query parameter | Remove line, return updated quote, 200. |
 | POST /prescriptions | Multipart field file | Clean upload metadata, 201 |
 | GET /prescriptions | page, size | Own metadata with selectable flag |
 | GET /prescriptions/{id}/file | None | Private download, 410 if purged |
@@ -50,6 +50,125 @@ Cart quote contains cartVersion, lines, total, requiresPrescription, canCheckout
 Placement requires a UUID Idempotency-Key, cartVersion, reviewedLines (medicineId, name, manufacturer, pack, quantity, unitPrice and requiresPrescription per line), reviewedTotal, delivery (recipient, phone, addressLine, city, state, postalCode) and prescriptionId only when required. Match the full reviewed set against server data. Fingerprint the canonical validated request for replay comparison. Never charge a client-supplied price.
 
 Order summary includes id, createdAt, status and total. Detail adds delivery, prescriptionId if linked, item snapshots including subtotal, version and chronological events with status, createdAt and optional reason. Do not expose internal audit data.
+
+### Phase 4 - Shopping Cart APIs
+
+All three Cart endpoints require an authenticated, active CUSTOMER.
+Administrators receive 403 FORBIDDEN. Missing or invalid authentication
+returns 401 UNAUTHORIZED. Cart ownership is derived from the authenticated
+account, never from a client-supplied customer ID.
+
+#### GET /api/v1/cart
+
+Returns the current cart quote with HTTP 200. If no cart exists, the
+server lazily provisions an empty cart with version zero.
+
+#### PUT /api/v1/cart/items/{medicineId}
+
+Adds a medicine or replaces the quantity of an existing line.
+
+- medicineId must be a positive signed int64.
+- quantity is an absolute integer between 1 and 99.
+- cartVersion is the current nonnegative cart version.
+- Prices, ownership and availability are determined by the server.
+- A successful line mutation advances the cart version.
+- Setting the existing quantity preserves the version.
+
+Example request:
+
+```json
+{
+  "quantity": 5,
+  "cartVersion": 1
+}
+```
+
+Example HTTP 200 response:
+
+```json
+{
+  "cartVersion": 2,
+  "lines": [
+    {
+      "medicineId": 1,
+      "name": "Test Paracetamol 500mg",
+      "manufacturer": "Test Manufacturer",
+      "pack": "10 Tablets",
+      "quantity": 5,
+      "unitPrice": "50.00",
+      "subtotal": "250.00",
+      "available": true,
+      "requiresPrescription": false
+    }
+  ],
+  "total": "250.00",
+  "requiresPrescription": false,
+  "canCheckout": true,
+  "issues": []
+}
+```
+
+#### DELETE /api/v1/cart/items/{medicineId}
+
+Removes the specified medicine from the customer's cart.
+
+Example:
+
+`DELETE /api/v1/cart/items/1?cartVersion=2`
+
+The cartVersion query parameter is required and must be nonnegative.
+Removing an existing line advances the cart version. Removing an
+absent line with a current version is a no-op.
+
+Example HTTP 200 response after removing the final line:
+
+```json
+{
+  "cartVersion": 3,
+  "lines": [],
+  "total": "0.00",
+  "requiresPrescription": false,
+  "canCheckout": false,
+  "issues": []
+}
+```
+
+#### Cart quote and concurrency rules
+
+- Calculate unit prices, subtotals and totals on the server.
+- Represent monetary values as decimal strings with two fractional digits.
+- Recalculate availability from current catalog and inventory data.
+- An unavailable line produces an UNAVAILABLE issue with its medicineId.
+- An empty cart or a cart containing unavailable lines cannot proceed to checkout.
+- Inventory changes can alter availability without changing cartVersion.
+- Cart operations do not reserve or deduct stock.
+- Reject stale cart versions with HTTP 409 VERSION_CONFLICT.
+- Refresh the cart after a version conflict before submitting another mutation.
+- Invalid inputs return HTTP 400 INVALID_INPUT.
+- Cart version and medicine version are independent concurrency tokens.
+
+Cart checkout eligibility does not guarantee successful future order
+placement. Prescription, delivery, payment and final stock validation
+belong to later workflows.
+
+#### Phase 4 integration verification
+
+- Integrated backend regression: 915/915 tests passed, with zero failures, errors or skipped tests.
+- Integrated executable JAR packaging completed successfully.
+- OpenAPI exposes 16 paths and 19 operations, including all three Cart APIs.
+- Swagger verification covered cart quantity updates, version advancement, inventory-dependent availability and line removal.
+- Reducing medicine stock from 10 to 3 packs made a cart containing 5 packs unavailable for checkout without changing its cart version.
+- Removing the final line returned an empty cart at version 3.
+- Customer access to an administrator endpoint and unauthenticated cart access were denied.
+
+#### Known limitations
+
+- Swagger documents some administrator numeric request fields as strings, although the implemented JSON contract requires integers. Use numeric categoryId, version and delta values.
+- Manual Swagger verification was focused and did not independently exercise every error and concurrency scenario.
+- Angular frontend, end-to-end integration and production readiness remain pending.
+- Phase 4 backend is locally verified and committed at b182d53. Publication remains pending.
+
+
 
 ## Administrator routes
 

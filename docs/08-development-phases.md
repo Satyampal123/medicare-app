@@ -1,6 +1,7 @@
 # 08 · Development phases
 
 ## Status on 30 December 2026
+**Phase 4 Shopping Cart backend complete and locally verified in the integration worktree.** All three Cart APIs are implemented. Integrated regression passed 915/915 tests with zero failures, errors or skips. Executable JAR packaging and focused isolated Swagger verification passed. Backend commit b182d53 is complete. Publication remains pending. Angular Cart screens and end-to-end acceptance remain pending.
 
 **Phase 3 backend APIs complete, verified, accepted and published.** The user formally accepted all 11/11 (100%) Catalog and Inventory operations published to GitHub main. Full regression and independent packaging each passed 797/797 tests across 48 suites. See the [progress tracker](09-progress-tracker.md) for evidence and limitations.
 
@@ -23,11 +24,13 @@
 | Phase 3.5.3 · Medicine search and category filtering | Verified optional case-insensitive literal name or manufacturer search combined with one category ID. Active-only results keep the same ordering, pagination and card fields. See the [API contract](06-api-documentation.md). |
 | Phase 3.5.2 · Public medicine listing | Read-only `GET /api/v1/medicines` lists active medicines in ascending name and ID order. Default page 0, size 20, sizes 1–100. Return only id, categoryId, sku, name, manufacturer, pack, imageUrl (null), price (decimal string), inStock and requiresPrescription. Invalid pagination returns 400. |
 | Phase 3.5.1 · Public category listing | Read-only `GET /api/v1/categories` returns active category IDs and names ordered by name then ID, both ascending. Default page 0, size 20. Accept sizes 1–100. Verify empty pages, pagination metadata, HTTP 400 for invalid input, request correlation and public access with existing JWT rules. |
-| Awaiting separate approval | Remaining Catalog work and Phases 4–8. Customer administration (A4) remains separately scoped. |
+| Phase 4 · Shopping Cart backend | Locally verified persistent cart, V5 migration, CUSTOMER authorization, versioned mutations, current pricing and inventory-dependent checkout eligibility. |
+| Full-stack Phase 4 · Pending | Angular Cart screens and end-to-end workflow acceptance remain pending. |
+| Awaiting separate approval | Git publication of Phase 4, remaining frontend work and Phases 5–8. Customer administration (A4) remains separately scoped. |
 
-Ankur owns Phase 4 Shopping Cart. The user intends to work next on Phase 5 Prescription Management. Detailed planning and implementation each require separate approval.
+Ankur owns Phase 4 Shopping Cart and has completed local backend implementation and integration verification. Git publication and full-stack acceptance remain pending. The user intends to work next on Phase 5 Prescription Management. Detailed planning and implementation each require separate approval.
 
-The preliminary Phase 5 handover assessment covered only `POST /api/v1/prescriptions`, `GET /api/v1/prescriptions` and `GET /api/v1/prescriptions/{id}/file`. Administrator review belongs to Phase 6. Published Flyway migrations end at V4. Coordinate with Ankur before assigning any further version. A4 customer administration still needs an approved roadmap allocation.
+The preliminary Phase 5 handover assessment covered only `POST /api/v1/prescriptions`, `GET /api/v1/prescriptions` and `GET /api/v1/prescriptions/{id}/file`. Administrator review belongs to Phase 6. Published Flyway migrations end at V4. Phase 4 introduces V5__carts.sql in the locally verified integration worktree. Reserve V5 for Shopping Cart and coordinate subsequent migration numbering before Phase 5 implementation. A4 customer administration still needs an approved roadmap allocation.
 
 ## Roadmap and exit criteria
 

@@ -41,6 +41,9 @@ public class SecurityConfig {
                     "/api/v1/admin/medicines/{id:[0-9]+}/adjustments").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PATCH, "/api/v1/admin/categories/{id:[0-9]+}",
                     "/api/v1/admin/medicines/{id:[0-9]+}").hasRole("ADMIN")
+                    .requestMatchers(HttpMethod.GET, "/api/v1/cart").hasRole("CUSTOMER")
+                    .requestMatchers(HttpMethod.PUT, "/api/v1/cart/items/{medicineId}").hasRole("CUSTOMER")
+                    .requestMatchers(HttpMethod.DELETE, "/api/v1/cart/items/{medicineId}").hasRole("CUSTOMER")
                 .anyRequest().denyAll())
             .exceptionHandling(e -> e.authenticationEntryPoint(unauthorized)
                 .accessDeniedHandler((req, res, ex) -> errors.write(res, 403)))

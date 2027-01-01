@@ -2,7 +2,7 @@
 
 **30 December 2026** — **Phase 3 backend APIs complete, verified, accepted and published.** The user formally accepted all 11/11 (100%) Catalog and Inventory operations published to GitHub main. Full regression and independent packaging each passed 797/797 tests across 48 suites.
 
-**API coverage** — Local `main` and GitHub `main` (both `6ddf3b2`) and published `feature-SatyamPal` (`6b30c05`) each cover 16/36 documented operations (44.4%), leaving 20. The historical provisional count is 16/41 (39.0%), leaving 25 including five undefined operations. These percentages measure API coverage only.
+**API coverage** — Published Phase 3 backend covers 16/36 documented operations (44.4%). The locally verified Phase 4 integration worktree covers 19/36 operations (52.8%), leaving 17. Against the historical provisional denominator of 41, local coverage is 19/41 (46.3%), leaving 22 including five undefined operations. These percentages measure backend API coverage only. Phase 4 publication remains pending.
 
 | Phase | Status | Evidence or next action |
 |---|---|---|
@@ -29,11 +29,97 @@
 | 3.8.1 · Administrator stock adjustments | Accepted and published | PR #5 included `99ca964`. Historical discrepancy unresolved. |
 | 3.8.2 · Inventory movement history | Accepted and published | PR #5 included `6b30c05`. |
 | 3.8.3 · Backend reconciliation | Complete | Angular customer catalog and administrative catalog and inventory screens, end-to-end workflow acceptance and production release readiness remain pending. |
-| 4 · Shopping Cart | Assigned to Ankur | C4 |
+| 4 · Shopping Cart | Backend locally verified | C4. All three Cart APIs implemented. Integrated regression 915/915 passed. Packaging and focused Swagger verification passed. Git publication, Angular Cart screens and end-to-end acceptance remain pending. |
 | 5 · Prescription Management | Preliminary handover assessed | C5. Separate approvals required for detailed planning and implementation. |
 | 6 · Placement and review | Not started | C6, A5 |
 | 7 · Fulfillment | Not started | C7, A6–A7 |
 | 8 · Release readiness | Not started | [Release gates](07-security-rules.md) |
+
+## Phase 4 Shopping Cart integration verification · 30 December 2026
+
+**BACKEND LOCALLY VERIFIED AND COMMITTED — PUBLICATION PENDING**
+
+Phase 4 was developed by Ankur and selectively integrated into the latest Phase 3 main baseline at `33d6d1509f9f1c2afd480735fe946020bc5df3ed` using the separate `integration/phase4-cart` worktree.
+
+### Implementation scope
+
+- GET /api/v1/cart
+- PUT /api/v1/cart/items/{medicineId}
+- DELETE /api/v1/cart/items/{medicineId}
+- CUSTOMER-only authorization and authenticated cart ownership.
+- Persistent carts and cart items through V5__carts.sql.
+- Versioned mutations, customer-level locking and current cart quotes.
+- Current medicine pricing, availability and checkout eligibility.
+- No inventory deduction or reservation during cart operations.
+- Existing Phase 3 catalog and inventory implementation preserved.
+
+### Verification results
+
+| Verification | Result |
+|---|---|
+| Original Phase 4 backend regression | 504/504 passed |
+| Integrated production compilation | Passed |
+| Integrated test compilation | Passed |
+| Integrated full backend regression | 915/915 passed |
+| Final regression failures | 0 |
+| Final regression errors | 0 |
+| Final regression skipped tests | 0 |
+| Executable JAR packaging | Passed |
+| Flyway migrations | V1–V5 applied in isolation |
+| OpenAPI | 16 paths, 19 operations |
+| Focused integrated Swagger milestones | 10/10 completed |
+| Isolated runtime cleanup | Completed |
+
+The first integrated regression reported 859 passing tests and 56 errors. Schema initialization and isolated MySQL trigger configuration required correction. The second run passed 914 tests with one AuditEventRepositoryTest failure. Following an approved reset of the disposable integration test schema and migration initialization, the final run passed all 915 tests.
+
+The cause of the earlier audit test discrepancy was not conclusively established. Earlier reports remain preserved.
+
+### Packaged artifact
+
+- Path: backend/target/medicare-0.0.1-SNAPSHOT.jar
+- Size: 64,535,549 bytes
+- SHA-256: 645074E5EC933D5985757BFE30901A0E6601079D585BA97568DCB74BB7A7B7E7
+- Java: 17.0.2
+- Maven: 3.9.16
+- MySQL: 8.0.46
+
+Packaging skipped test execution and preserved all 326 previously retained regression report files without hash differences.
+
+### Integrated Swagger verification
+
+Synthetic administrator and customer accounts were used on isolated MySQL. Inventory stock was increased to 10 packs. A customer cart containing 5 packs returned version 2 and a total of 250.00 with checkout eligibility enabled.
+
+An administrator reduced stock to 3 packs. The subsequent cart quote retained version 2 but reported the line as unavailable and disabled checkout.
+
+Deleting the final line returned version 3, an empty cart and a total of 0.00.
+
+Customer access to an administrator endpoint and unauthenticated cart access were denied.
+
+### Evidence and preservation
+
+- Original Phase 4 worktree and backups preserved.
+- Integration backup verified with 387/387 matching file hashes.
+- Thirteen new backend and test files selectively transferred.
+- Three existing backend and test files reconciled.
+- Existing V1–V4 migrations preserved.
+- Earlier and final Surefire reports retained under backend/target/.
+- Isolated test and Swagger MySQL instances stopped.
+- Existing development MySQL service preserved.
+
+### Outstanding limitations
+
+- Some manual Swagger results rely on user confirmation rather than retained raw responses.
+- OpenAPI numeric request field representation requires future correction.
+- Dedicated expired JWT Cart coverage remains deferred.
+- Deterministic server-side lock overlap and dedicated lock failure handling remain deferred.
+- Integrated category invariant and dedicated uniqueness error mapping checks remain deferred.
+- Earlier audit test isolation discrepancy remains unresolved.
+- Synthetic administrator role assignment used isolated SQL and bypassed normal business audit.
+- Angular Cart screens, end-to-end acceptance and production readiness remain pending.
+- Phase 4 backend committed at b182d53. Push, pull request and merge require separate approval.
+
+The original 504-test run and integrated 915-test run overlap and must not be added together.
+
 
 ## Phase 3.8.3 backend acceptance · 30 December 2026
 
@@ -371,5 +457,6 @@ The remaining work in each entry reflects the status on that date. See the miles
 | 2026-12-30 | Phase 3.8.2 publication | Movement history followed stock adjustments (`99ca964`) on `feature-SatyamPal`. Published feature HEAD was `6b30c05`. | PR #5 merged both into main at `6ddf3b2` (first parent `1ecaf00`, second parent `6b30c05`). |
 | 2026-12-30 | Phase 3.8.3 read-only reconciliation | Verified both inventory commits as ancestors of published main and identical feature and main trees before documentation closure. | The user formally accepted the backend with L01–L15 retained. |
 | 2026-12-30 | Main synchronization and documentation | Local main advanced by fast-forward only from `a123e70` to `6ddf3b2`, ahead/behind 0/0 against `origin/main`. | Created `docs/phase-3-backend-closure` from synchronized main for review. |
+| 2026-12-30 | Phase 4 Shopping Cart implementation and integration | Original regression 504/504; integrated regression 915/915; executable packaging and focused Swagger verification passed. | Backend committed at b182d53. Publication pending. Angular Cart screens and end-to-end acceptance remain pending. |
 
 For each subsequent change record date, phase, affected features, checks and results, open issues and next action. Mark Verified only with evidence against the [phase exit criteria](08-development-phases.md).
